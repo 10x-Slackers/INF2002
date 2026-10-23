@@ -1,0 +1,17 @@
+[project]
+name = "inf2002-team36-2026"
+version = "0.1.0"
+description = "Workflow-Aware Eye-Rest Assistant"
+readme = "README.md"
+authors = [
+    { name = "commit2main", email = "229308316+commit2main@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+inf2002 = "inf2002:main"
+
+[build-system]
+requires = ["uv_build>=0.12.24,<0.13.0"]
+build-backend = "uv_build"
