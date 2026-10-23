@@ -7,7 +7,9 @@ authors = [
     { name = "commit2main", email = "229308316+commit2main@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pyside6>=6.12.0",
+]
 
 [project.scripts]
 inf2002 = "inf2002:main"
@@ -15,3 +17,12 @@ inf2002 = "inf2002:main"
 [build-system]
 requires = ["uv_build>=0.12.24,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "inf2002"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.17.2",
+]
