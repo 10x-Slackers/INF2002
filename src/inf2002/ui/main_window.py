@@ -1,25 +1,32 @@
 import time
+from datetime import datetime
 from functools import partial
+from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QStandardPaths, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
 from inf2002 import activity
 from inf2002.detector import Detector
 from inf2002.preferences import Preferences
 from inf2002.session import Session, State
-from inf2002.stats import summarize
+from inf2002.stats import append_csv, summarize
 from inf2002.ui import strings
 from inf2002.ui.break_window import BreakWindow
 from inf2002.ui.corner_window import CornerWindow
+from inf2002.ui.guide_page import GuidePage
 from inf2002.ui.session_page import SessionPage
 from inf2002.ui.start_page import StartPage
+from inf2002.ui.summary_page import SummaryPage
 from inf2002.ui.tray import Tray
+
+WIDE = 340  # for the guide, which has more to say
+SUMMARY_WIDTH = 480  # centred and roomy, like the break countdown
 
 
 class MainWindow(CornerWindow):
-    """The assistant window. It shows either the start page or the session page, and
-    drives the session with a one-second ticker."""
+    """The assistant window: the guide, start, session and summary pages. It drives
+    the session with a one-second ticker."""
 
     def __init__(self, prefs: Preferences):
         # Without an activity backend for this platform, sessions run timer-only.
@@ -30,12 +37,26 @@ class MainWindow(CornerWindow):
 
         self.start_page = StartPage(prefs)
         self.session_page = SessionPage(self.session.timer_only)
-        super().__init__([self.start_page, self.session_page])
+        self.summary_page = SummaryPage()
+        self.guide_page = GuidePage()
+        super().__init__(
+            [self.start_page, self.session_page, self.summary_page, self.guide_page]
+        )
         self.ticker = QTimer(self, interval=1000, timeout=self.tick)
 
         self.start_page.start_clicked.connect(self.start)
+        self.start_page.help_clicked.connect(self.show_guide)
         self.session_page.return_clicked.connect(self.return_to_work)
         self.session_page.end_clicked.connect(self.end)
+        self.summary_page.finish_clicked.connect(self.finish)
+        self.guide_page.done.connect(self.guide_done)
+
+        # The session log and the "guide seen" marker live in the app data folder.
+        data = QStandardPaths.StandardLocation.AppDataLocation
+        self.data_dir = Path(QStandardPaths.writableLocation(data))
+        self.csv_path = self.data_dir / "sessions.csv"
+        if not (self.data_dir / "guide-seen").exists():
+            self.show_guide()
 
         # A separate top-level window, so it shows while this one is hidden.
         self.break_window = BreakWindow(prefs, self.session.timer_only)
@@ -59,6 +80,7 @@ class MainWindow(CornerWindow):
     # Session
 
     def start(self, interval: float):
+        self.started_at = datetime.now()
         self.session.start(time.monotonic(), interval)
         self.session_page.show_banner()
         self.refresh()  # before showing the page, so it is measured with its content
@@ -91,11 +113,29 @@ class MainWindow(CornerWindow):
         self.reopen()
 
     def end(self):
+        """End the session, log it and show the summary."""
         self.ticker.stop()
         self.session.end(time.monotonic())
-        self.session.finish()  # The summary screen comes later.
-        self.show_page(self.start_page)
+        summary = summarize(self.session.log)
+        append_csv(self.csv_path, self.started_at, self.session.interval, summary)
+        self.summary_page.show_summary(summary)
+        self.show_page(self.summary_page, SUMMARY_WIDTH, centre=True)
         self.refresh()
+
+    def finish(self):
+        self.session.finish()
+        self.show_page(self.start_page)
+
+    # Guide
+
+    def show_guide(self):
+        self.guide_page.show_step(0)
+        self.show_page(self.guide_page, WIDE)
+
+    def guide_done(self):
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        (self.data_dir / "guide-seen").touch()
+        self.show_page(self.start_page)
 
     # Showing the window
 
@@ -107,7 +147,11 @@ class MainWindow(CornerWindow):
             self.showMinimized()
 
     def reopen(self):
-        self.showNormal()
+        # Only un-minimise when needed: showNormal() on a visible window can make X11
+        # put back its previous size, undoing a page change made just before.
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
         self.raise_()
         self.activateWindow()
 
@@ -118,7 +162,7 @@ class MainWindow(CornerWindow):
             QApplication.quit()
 
     def closeEvent(self, event):
-        if self.session.state is State.IDLE:
+        if self.session.state in (State.IDLE, State.ENDED):
             return
         box = QMessageBox(
             QMessageBox.Icon.Question,
@@ -129,7 +173,9 @@ class MainWindow(CornerWindow):
         end = box.addButton(strings.END_SESSION, QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
         box.exec()
+        # Either way the app keeps running: Cancel continues the session, and End
+        # Session shows its summary.
+        event.ignore()
         if box.clickedButton() is end:
-            self.end()  # Quits for now; will show the summary once it exists.
-        else:
-            event.ignore()
+            self.end()
+            self.reopen()

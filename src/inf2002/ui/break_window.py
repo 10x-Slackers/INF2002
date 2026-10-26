@@ -44,19 +44,11 @@ class BreakWindow(CornerWindow):
             page.set_remaining(remaining)
         if page is not self.page:
             if page is self.countdown:
-                self.show_page(page, COUNTDOWN_WIDTH)
+                self.show_page(page, COUNTDOWN_WIDTH, centre=True)
                 self.countdown.ring.drain(remaining, self.prefs.break_duration)
             else:
                 self.show_page(page)
         self.show()
-
-    def place(self):
-        if self.page is not self.countdown:
-            super().place()
-            return
-        frame = self.frameGeometry()
-        frame.moveCenter(self.screen().availableGeometry().center())
-        self.move(frame.topLeft())
 
     def hideEvent(self, event):
         self.placed = False  # the next suggestion opens in the corner again

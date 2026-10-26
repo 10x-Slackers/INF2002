@@ -1,0 +1,68 @@
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+
+from inf2002.stats import Summary
+from inf2002.ui import strings
+from inf2002.ui.session_page import clock
+from inf2002.ui.style import button, centred
+
+
+def metric(name: str, value_style: str) -> tuple[QLabel, QWidget]:
+    """A value with its name underneath, both centred."""
+    value, box = centred("", value_style), QWidget()
+    layout = QVBoxLayout(box, spacing=2)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(value)
+    layout.addWidget(centred(name, "metricName"))
+    layout.addStretch()  # keep side-by-side metrics aligned at the top
+    return value, box
+
+
+def card(*widgets: QWidget) -> QFrame:
+    """A rounded box around widgets laid out side by side, with dividers between."""
+    frame = QFrame(objectName="card")
+    layout = QHBoxLayout(frame, spacing=12)
+    layout.setContentsMargins(16, 14, 16, 14)
+    for i, widget in enumerate(widgets):
+        if i:
+            layout.addWidget(QFrame(objectName="divider", fixedWidth=1))
+        layout.addWidget(widget, stretch=1)
+    return frame
+
+
+class SummaryPage(QWidget):
+    """Today's Study Summary, roomy like the break countdown: study time on top, then
+    the break counts."""
+
+    finish_clicked = Signal()
+
+    def __init__(self):
+        super().__init__()
+        study, taken, skipped, postponed, opportunities = [
+            metric(name, "timer" if i == 0 else "metric")
+            for i, name in enumerate(strings.METRICS)
+        ]
+        self.values = [
+            value for value, _ in (study, taken, skipped, postponed, opportunities)
+        ]
+        finish = button(strings.FINISH, self.finish_clicked, "primary")
+        finish.setFixedWidth(200)
+
+        layout = QVBoxLayout(self, spacing=14)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.addWidget(centred(strings.SUMMARY_TITLE, "breakTitle"))
+        layout.addWidget(card(study[1]))
+        layout.addWidget(card(taken[1], skipped[1], postponed[1]))
+        layout.addWidget(card(opportunities[1]))
+        layout.addWidget(finish, alignment=Qt.AlignmentFlag.AlignCenter)
+
+    def show_summary(self, summary: Summary):
+        numbers = (
+            clock(summary.study_time),
+            summary.taken,
+            summary.skipped,
+            summary.postponed,
+            summary.opportunities,
+        )
+        for value, number in zip(self.values, numbers):
+            value.setText(str(number))

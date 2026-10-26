@@ -8,10 +8,11 @@ MARGIN = 16  # gap to the screen edge
 
 
 class CornerWindow(QWidget):
-    """A fixed-width window in the bottom-right corner that shows one page at a time.
+    """A fixed-width window that shows one page at a time.
 
     Each page gets its own height, as if it were a separate window, and the window
-    moves back to the corner when the page changes.
+    moves when the page changes: to the bottom-right corner, or to the middle of the
+    screen for pages that should draw the eyes away from the user's work.
     """
 
     def __init__(self, pages: list[QWidget]):
@@ -27,8 +28,8 @@ class CornerWindow(QWidget):
         self.placed = False
         self.show_page(pages[0])
 
-    def show_page(self, page: QWidget, width: int = WIDTH):
-        self.page = page
+    def show_page(self, page: QWidget, width: int = WIDTH, centre: bool = False):
+        self.page, self.centre = page, centre
         for other in self.pages:
             other.setVisible(other is page)
         self.setFixedSize(width, page.heightForWidth(width))
@@ -41,10 +42,15 @@ class CornerWindow(QWidget):
             self.place()
 
     def place(self):
-        """Move the window to the bottom-right of the screen, above the taskbar."""
-        title_bar = self.frameGeometry().height() - self.height()
-        area = self.screen().availableGeometry()
+        """Move the window to the middle of the screen, or to the bottom-right corner
+        above the taskbar."""
+        frame, area = self.frameGeometry(), self.screen().availableGeometry()
+        if self.centre:
+            frame.moveCenter(area.center())
+            self.move(frame.topLeft())
+            return
+        title_bar = frame.height() - self.height()
         self.move(
-            area.right() - self.frameGeometry().width() - MARGIN,
+            area.right() - frame.width() - MARGIN,
             area.bottom() - self.height() - title_bar - MARGIN,
         )

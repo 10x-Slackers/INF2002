@@ -19,9 +19,10 @@ def main() -> None:
     # Imported here so the core modules can be imported without Qt.
     from PySide6.QtWidgets import QApplication
 
-    from inf2002.ui import MainWindow
+    from inf2002.ui import MainWindow, strings
 
     app = QApplication(sys.argv)
+    app.setApplicationName(strings.APP_NAME)  # names the app data folder
     app.setStyle("Fusion")
     window = MainWindow(DEMO if args.demo else Preferences())
     window.show()

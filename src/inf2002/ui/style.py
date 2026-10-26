@@ -8,6 +8,10 @@ STYLE = f"""
 QWidget {{ font-size: 14px; }}
 #title {{ font-size: 20px; font-weight: 600; }}
 #timer {{ font-size: 44px; font-weight: 300; }}
+#metric {{ font-size: 30px; font-weight: 600; }}
+#metricName {{ font-weight: 600; }}
+QFrame#card {{ border: 1px solid #d0d0d0; border-radius: 10px; }}
+#divider {{ background: #d0d0d0; }}
 #breakTitle {{ font-size: 26px; font-weight: 600; }}
 #breakText {{ font-size: 17px; }}
 #hint, #activity {{ color: #808080; }}
