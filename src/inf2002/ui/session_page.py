@@ -2,7 +2,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from inf2002.session import State
-from inf2002.ui.style import GREEN, button, centred, label
+from inf2002.ui.style import GREEN, button, centred, duration, label
 
 # Status chip text and (background, border, text) colours.
 ACTIVE = ("Session active", "#d4edda", GREEN, "#1b3d1f")
@@ -34,8 +34,9 @@ class SessionPage(QWidget):
     return_clicked = Signal()
     end_clicked = Signal()
 
-    def __init__(self):
+    def __init__(self, timer_only: bool):
         super().__init__()
+        self.timer_only = timer_only
         self.banner = label(STARTED, "banner")
         # Margins, not stylesheet padding, so Qt counts them when wrapping the text.
         self.banner.setContentsMargins(8, 6, 8, 6)
@@ -47,6 +48,7 @@ class SessionPage(QWidget):
         self.timer = centred("", "timer")
         self.status = QLabel(objectName="status")
         self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.activity = centred(TIMER_ONLY if timer_only else "", "activity")
 
         buttons = QHBoxLayout()
         buttons.addWidget(button("Return to work", self.return_clicked))
@@ -59,7 +61,7 @@ class SessionPage(QWidget):
         )
         layout.addWidget(self.timer)
         layout.addWidget(self.status, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(centred(TIMER_ONLY, "activity"))
+        layout.addWidget(self.activity)
         layout.addStretch()
         layout.addLayout(buttons)
 
@@ -68,8 +70,11 @@ class SessionPage(QWidget):
         self.banner.show()
         QTimer.singleShot(10_000, self.banner.hide)
 
-    def refresh(self, study_time: float, state: State):
+    def refresh(self, study_time: float, state: State, idle: float):
         self.timer.setText(clock(study_time))
+        if not self.timer_only:
+            ago = "just now" if idle < 2 else f"{duration(round(idle))} ago"
+            self.activity.setText(f"Last input: {ago}")
         text, background, border, color = STATUS.get(state, ACTIVE)
         if text == self.status.text():
             return  # restyling re-polishes the label, so only do it on a change

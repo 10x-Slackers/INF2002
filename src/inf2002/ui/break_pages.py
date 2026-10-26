@@ -21,20 +21,10 @@ class SuggestionPage(QWidget):
         layout.addWidget(label("Good time for an eye break!", "title"))
         layout.addWidget(button("Take a break now", self.take_break, "primary"))
         layout.addWidget(button(f"Remind me in {wait}", self.postpone_timed))
-        if timer_only:
-            layout.addWidget(label(f"The next reminder comes in {wait}.", "hint"))
-        else:
-            layout.addWidget(
-                label(f"Waits {wait}, then reminds you at your next pause.", "hint")
-            )
-            # Stopping points need activity detection, so this option needs it too.
+        # Stopping points need activity detection, so this option needs it too.
+        if not timer_only:
             layout.addWidget(
                 button("Remind me at next stopping point", self.postpone_stopping_point)
-            )
-            layout.addWidget(
-                label(
-                    "Reminds you at your next pause after you get back to work.", "hint"
-                )
             )
         layout.addWidget(button("Skip this break", self.skip))
 

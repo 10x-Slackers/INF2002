@@ -62,9 +62,10 @@ class Session:
 
     def tick(self, now: float, idle: float = 0.0, signals: list[Signal] = ()):
         # States without a timeout move on when their condition is met instead.
+        # Input in the first second after postponing is the click that postponed.
         ready = {
             State.WAITING_FOR_PAUSE: bool(signals) or self.timer_only,
-            State.POSTPONED_STOPPING_POINT: idle < now - self.since,  # input since
+            State.POSTPONED_STOPPING_POINT: idle < now - self.since - 1,
         }.get(self.state, self.remaining(now) == 0)
         if self.state is State.ACTIVE and Signal.INACTIVITY in signals:
             self._enter(State.SUGGESTING, now)

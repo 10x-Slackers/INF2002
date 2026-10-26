@@ -4,6 +4,8 @@ from functools import partial
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
+from inf2002 import activity
+from inf2002.detector import Detector
 from inf2002.preferences import Preferences
 from inf2002.session import Session, State
 from inf2002.stats import summarize
@@ -20,11 +22,15 @@ class MainWindow(CornerWindow):
     drives the session with a one-second ticker."""
 
     def __init__(self, prefs: Preferences):
+        # Without an activity backend for this platform, sessions run timer-only.
+        self.monitor = activity.backend()
+        self.detector = Detector(prefs.short_pause, prefs.inactivity)
+        self.idle = 0.0
+        self.session = Session(prefs, timer_only=self.monitor is None)
+
         self.start_page = StartPage(prefs)
-        self.session_page = SessionPage()
+        self.session_page = SessionPage(self.session.timer_only)
         super().__init__([self.start_page, self.session_page])
-        # No activity backend yet, so sessions run in timer-only mode.
-        self.session = Session(prefs, timer_only=True)
         self.ticker = QTimer(self, interval=1000, timeout=self.tick)
 
         self.start_page.start_clicked.connect(self.start)
@@ -60,7 +66,11 @@ class MainWindow(CornerWindow):
         self.ticker.start()
 
     def tick(self):
-        self.session.tick(time.monotonic())
+        signals = []
+        if self.monitor:
+            self.idle = self.monitor.idle_seconds()
+            signals = self.detector.tick(self.idle, self.monitor.foreground_app())
+        self.session.tick(time.monotonic(), self.idle, signals)
         self.refresh()
 
     def act(self, action):
@@ -71,7 +81,8 @@ class MainWindow(CornerWindow):
     def refresh(self):
         now = time.monotonic()
         log = [*self.session.log, (now, self.session.state)]
-        self.session_page.refresh(summarize(log).study_time, self.session.state)
+        study_time = summarize(log).study_time
+        self.session_page.refresh(study_time, self.session.state, self.idle)
         self.break_window.show_state(self.session.state, self.session.remaining(now))
 
     def end_from_break(self):

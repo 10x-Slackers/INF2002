@@ -54,6 +54,8 @@ def test_start():
         (State.POSTPONED_STOPPING_POINT, 5, 5, [], State.POSTPONED_STOPPING_POINT),
         # Postponed 5 s ago but idle for only 2 s: input resumed after postponing
         (State.POSTPONED_STOPPING_POINT, 5, 2, [], State.WAITING_FOR_PAUSE),
+        # Input 0.5 s after postponing is still the click itself, not resumed work
+        (State.POSTPONED_STOPPING_POINT, 5, 4.5, [], State.POSTPONED_STOPPING_POINT),
         # Break countdown not yet finished, then finished
         (State.ON_BREAK, BREAK - 1, 0, [], State.ON_BREAK),
         (State.ON_BREAK, BREAK, 0, [], State.BREAK_COMPLETE),
