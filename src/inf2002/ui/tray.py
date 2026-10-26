@@ -1,21 +1,7 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
-from inf2002.ui.style import GREEN
-
-
-def app_icon() -> QIcon:
-    """A green dot, used for the window and the tray."""
-    pixmap = QPixmap(64, 64)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setBrush(QColor(GREEN))
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.drawEllipse(4, 4, 56, 56)
-    painter.end()
-    return QIcon(pixmap)
+from inf2002.ui.style import APP_NAME
 
 
 class Tray(QSystemTrayIcon):
@@ -25,7 +11,7 @@ class Tray(QSystemTrayIcon):
     quit_clicked = Signal()
 
     def __init__(self, parent):
-        super().__init__(app_icon(), parent, toolTip="Study Assistant")
+        super().__init__(parent.windowIcon(), parent, toolTip=APP_NAME)
         self.menu = QMenu()
         self.menu.addAction("Open", self.open_clicked.emit)
         self.menu.addAction("Quit", self.quit_clicked.emit)
@@ -46,7 +32,7 @@ class Tray(QSystemTrayIcon):
         """Windows 11 hides new tray icons behind the ^ arrow, so point it out once."""
         if not self.hint_shown:
             self.showMessage(
-                "Study Assistant",
+                APP_NAME,
                 "Your session is still running. Reopen the assistant from its tray icon.",
                 self.icon(),
             )

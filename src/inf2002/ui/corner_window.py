@@ -1,0 +1,49 @@
+from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+from inf2002.ui.style import APP_NAME, STYLE, app_icon
+
+WIDTH = 300
+MARGIN = 16  # gap to the screen edge
+
+
+class CornerWindow(QWidget):
+    """A fixed-width window in the bottom-right corner that shows one page at a time.
+
+    Each page gets its own height, as if it were a separate window, and the window
+    moves back to the corner when the page changes.
+    """
+
+    def __init__(self, pages: list[QWidget]):
+        super().__init__(windowTitle=APP_NAME, windowIcon=app_icon())
+        self.setStyleSheet(STYLE)
+        # A plain layout (unlike QStackedLayout) ignores hidden pages, so the window
+        # can take the visible page's height.
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        for page in pages:
+            layout.addWidget(page)
+        self.pages = pages
+        self.placed = False
+        self.show_page(pages[0])
+
+    def show_page(self, page: QWidget, width: int = WIDTH):
+        self.page = page
+        for other in self.pages:
+            other.setVisible(other is page)
+        self.setFixedSize(width, page.heightForWidth(width))
+        if self.placed:
+            self.place()
+
+    def showEvent(self, event):
+        if not self.placed:
+            self.placed = True
+            self.place()
+
+    def place(self):
+        """Move the window to the bottom-right of the screen, above the taskbar."""
+        title_bar = self.frameGeometry().height() - self.height()
+        area = self.screen().availableGeometry()
+        self.move(
+            area.right() - self.frameGeometry().width() - MARGIN,
+            area.bottom() - self.height() - title_bar - MARGIN,
+        )

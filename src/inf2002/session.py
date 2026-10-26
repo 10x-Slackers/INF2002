@@ -1,3 +1,4 @@
+import math
 from enum import Enum, auto
 
 from inf2002.detector import Signal
@@ -23,6 +24,7 @@ NEXT = {
     State.POSTPONED_TIMED: State.WAITING_FOR_PAUSE,
     State.POSTPONED_STOPPING_POINT: State.WAITING_FOR_PAUSE,
     State.ON_BREAK: State.BREAK_COMPLETE,
+    State.BREAK_COMPLETE: State.ACTIVE,
 }
 
 
@@ -45,18 +47,28 @@ class Session:
         self.interval, self.log = interval, []
         self._enter(State.ACTIVE, now)
 
+    def timeout(self) -> float:
+        """How long the current state lasts before `tick` moves on by itself."""
+        return {
+            State.ACTIVE: self.interval,
+            State.POSTPONED_TIMED: self.prefs.postpone,
+            State.ON_BREAK: self.prefs.break_duration,
+            State.BREAK_COMPLETE: self.prefs.complete_timeout,
+        }.get(self.state, math.inf)
+
+    def remaining(self, now: float) -> float:
+        """Seconds left before the current state times out."""
+        return max(self.timeout() - (now - self.since), 0)
+
     def tick(self, now: float, idle: float = 0.0, signals: list[Signal] = ()):
-        elapsed = now - self.since
+        # States without a timeout move on when their condition is met instead.
         ready = {
-            State.ACTIVE: elapsed >= self.interval,
             State.WAITING_FOR_PAUSE: bool(signals) or self.timer_only,
-            State.POSTPONED_TIMED: elapsed >= self.prefs.postpone,
-            State.POSTPONED_STOPPING_POINT: idle < elapsed,  # input since postponing
-            State.ON_BREAK: elapsed >= self.prefs.break_duration,
-        }
+            State.POSTPONED_STOPPING_POINT: idle < now - self.since,  # input since
+        }.get(self.state, self.remaining(now) == 0)
         if self.state is State.ACTIVE and Signal.INACTIVITY in signals:
             self._enter(State.SUGGESTING, now)
-        elif ready.get(self.state):
+        elif ready:
             self._enter(NEXT[self.state], now)
 
     def take_break(self, now: float):

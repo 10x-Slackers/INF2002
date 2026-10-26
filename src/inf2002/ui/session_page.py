@@ -1,11 +1,11 @@
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from inf2002.session import State
-from inf2002.ui.style import label
+from inf2002.ui.style import GREEN, button, centred, label
 
 # Status chip text and (background, border, text) colours.
-ACTIVE = ("Session active", "#d4edda", "#2e7d32", "#1b3d1f")
+ACTIVE = ("Session active", "#d4edda", GREEN, "#1b3d1f")
 WAITING = ("Waiting for a pause", "#fff3cd", "#b8860b", "#4d3800")
 POSTPONED = ("Reminder postponed", "#dbe9f7", "#1f5f9e", "#0d2b47")
 STATUS = {
@@ -44,21 +44,13 @@ class SessionPage(QWidget):
         policy.setRetainSizeWhenHidden(True)
         self.banner.setSizePolicy(policy)
 
-        self.timer = label("", "timer")
-        self.timer.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        # Starts with text so the window height is measured with the chip's full size.
-        self.status = QLabel(ACTIVE[0], objectName="status")
+        self.timer = centred("", "timer")
+        self.status = QLabel(objectName="status")
         self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        activity = label(TIMER_ONLY, "activity")
-        activity.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        return_button = QPushButton("Return to work")
-        return_button.clicked.connect(self.return_clicked)
-        end_button = QPushButton("End Session")
-        end_button.clicked.connect(self.end_clicked)
         buttons = QHBoxLayout()
-        buttons.addWidget(return_button)
-        buttons.addWidget(end_button)
+        buttons.addWidget(button("Return to work", self.return_clicked))
+        buttons.addWidget(button("End Session", self.end_clicked))
 
         layout = QVBoxLayout(self, spacing=6)
         layout.addWidget(self.banner)
@@ -67,7 +59,7 @@ class SessionPage(QWidget):
         )
         layout.addWidget(self.timer)
         layout.addWidget(self.status, alignment=Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(activity)
+        layout.addWidget(centred(TIMER_ONLY, "activity"))
         layout.addStretch()
         layout.addLayout(buttons)
 
@@ -79,6 +71,8 @@ class SessionPage(QWidget):
     def refresh(self, study_time: float, state: State):
         self.timer.setText(clock(study_time))
         text, background, border, color = STATUS.get(state, ACTIVE)
+        if text == self.status.text():
+            return  # restyling re-polishes the label, so only do it on a change
         self.status.setText(text)
         self.status.setStyleSheet(
             f"background: {background}; border: 1px solid {border}; color: {color};"

@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from inf2002.detector import Signal
@@ -6,12 +8,13 @@ from inf2002.session import Session, State
 
 # Short test durations in seconds. Each test session starts at time 0, and `make`
 # puts it in the given state at time 0, so `now` is also the time spent in that state.
-INTERVAL, SHORT_PAUSE, INACTIVITY, BREAK, POSTPONE = 100, 10, 60, 20, 50
+INTERVAL, SHORT_PAUSE, INACTIVITY, BREAK, POSTPONE, COMPLETE = 100, 10, 60, 20, 50, 30
 P = Preferences(
     short_pause=SHORT_PAUSE,
     inactivity=INACTIVITY,
     break_duration=BREAK,
     postpone=POSTPONE,
+    complete_timeout=COMPLETE,
 )
 STOP, INACT = Signal.STOPPING_POINT, Signal.INACTIVITY
 RUNNING = [s for s in State if s not in (State.IDLE, State.ENDED)]
@@ -54,6 +57,9 @@ def test_start():
         # Break countdown not yet finished, then finished
         (State.ON_BREAK, BREAK - 1, 0, [], State.ON_BREAK),
         (State.ON_BREAK, BREAK, 0, [], State.BREAK_COMPLETE),
+        # The "Break completed!" card continues by itself if left alone
+        (State.BREAK_COMPLETE, COMPLETE - 1, 0, [], State.BREAK_COMPLETE),
+        (State.BREAK_COMPLETE, COMPLETE, 0, [], State.ACTIVE),
     ],
 )
 def test_tick(state, now, idle, signals, expected):
@@ -75,6 +81,12 @@ def test_suggestion_actions(action, expected):
     s = make(State.SUGGESTING)
     getattr(s, action)(1)
     assert s.state is expected
+
+
+def test_remaining():
+    assert make(State.ON_BREAK).remaining(5) == BREAK - 5
+    assert make(State.ON_BREAK).remaining(BREAK + 5) == 0
+    assert make(State.SUGGESTING).remaining(5) == math.inf
 
 
 def test_continue_after_break():

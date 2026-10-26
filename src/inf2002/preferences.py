@@ -11,6 +11,7 @@ class Preferences:
     inactivity: float = 3 * 60
     break_duration: float = 20
     postpone: float = 10 * 60
+    complete_timeout: float = 30  # "Break completed!" continues by itself
 
 
 # Minutes become seconds so a whole session fits in a short demo or experiment task.
@@ -21,4 +22,5 @@ DEMO = Preferences(
     inactivity=30,
     break_duration=10,
     postpone=10,
+    complete_timeout=10,
 )

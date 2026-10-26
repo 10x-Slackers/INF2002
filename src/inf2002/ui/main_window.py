@@ -1,51 +1,48 @@
 import time
+from functools import partial
 
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import (
-    QApplication,
-    QMessageBox,
-    QSystemTrayIcon,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
 from inf2002.preferences import Preferences
 from inf2002.session import Session, State
 from inf2002.stats import summarize
+from inf2002.ui.break_window import BreakWindow
+from inf2002.ui.corner_window import CornerWindow
 from inf2002.ui.session_page import SessionPage
 from inf2002.ui.start_page import StartPage
-from inf2002.ui.style import STYLE
-from inf2002.ui.tray import Tray, app_icon
-
-WIDTH = 300
-MARGIN = 16  # gap to the screen edge
+from inf2002.ui.style import APP_NAME
+from inf2002.ui.tray import Tray
 
 
-class MainWindow(QWidget):
+class MainWindow(CornerWindow):
     """The assistant window. It shows either the start page or the session page, and
     drives the session with a one-second ticker."""
 
     def __init__(self, prefs: Preferences):
-        super().__init__(windowTitle="Study Assistant", windowIcon=app_icon())
-        self.setStyleSheet(STYLE)
+        self.start_page = StartPage(prefs)
+        self.session_page = SessionPage()
+        super().__init__([self.start_page, self.session_page])
         # No activity backend yet, so sessions run in timer-only mode.
         self.session = Session(prefs, timer_only=True)
         self.ticker = QTimer(self, interval=1000, timeout=self.tick)
 
-        self.start_page = StartPage(prefs)
         self.start_page.start_clicked.connect(self.start)
-        self.session_page = SessionPage()
         self.session_page.return_clicked.connect(self.return_to_work)
         self.session_page.end_clicked.connect(self.end)
 
-        # Only one page is visible at a time. A plain layout (unlike QStackedLayout)
-        # ignores hidden pages, so the window can take the visible page's height.
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.start_page)
-        layout.addWidget(self.session_page)
-        self.placed = False
-        self.show_page(self.start_page)
+        # A separate top-level window, so it shows while this one is hidden.
+        self.break_window = BreakWindow(prefs, self.session.timer_only)
+        suggestion, complete = self.break_window.suggestion, self.break_window.complete
+        for signal, action in [
+            (suggestion.take_break, self.session.take_break),
+            (suggestion.postpone_timed, self.session.postpone_timed),
+            (suggestion.postpone_stopping_point, self.session.postpone_stopping_point),
+            (suggestion.skip, self.session.skip),
+            (complete.continue_clicked, self.session.continue_),
+        ]:
+            signal.connect(partial(self.act, action))
+        complete.end_clicked.connect(self.end_from_break)
 
         self.tray = None
         if QSystemTrayIcon.isSystemTrayAvailable():
@@ -58,48 +55,38 @@ class MainWindow(QWidget):
     def start(self, interval: float):
         self.session.start(time.monotonic(), interval)
         self.session_page.show_banner()
+        self.refresh()  # before showing the page, so it is measured with its content
         self.show_page(self.session_page)
         self.ticker.start()
-        self.refresh()
 
     def tick(self):
         self.session.tick(time.monotonic())
         self.refresh()
 
+    def act(self, action):
+        """Apply a user action from the break window, such as `session.skip`."""
+        action(time.monotonic())
+        self.refresh()
+
     def refresh(self):
-        log = [*self.session.log, (time.monotonic(), self.session.state)]
+        now = time.monotonic()
+        log = [*self.session.log, (now, self.session.state)]
         self.session_page.refresh(summarize(log).study_time, self.session.state)
+        self.break_window.show_state(self.session.state, self.session.remaining(now))
+
+    def end_from_break(self):
+        # Bring the assistant back, where the session summary will appear.
+        self.end()
+        self.reopen()
 
     def end(self):
         self.ticker.stop()
         self.session.end(time.monotonic())
         self.session.finish()  # The summary screen comes later.
         self.show_page(self.start_page)
+        self.refresh()
 
-    # Showing and placing the window
-
-    def show_page(self, page: QWidget):
-        # The start and session pages act like separate windows: each has its own
-        # height and opens in the corner.
-        for other in (self.start_page, self.session_page):
-            other.setVisible(other is page)
-        self.setFixedSize(WIDTH, page.heightForWidth(WIDTH))
-        if self.placed:
-            self.place()
-
-    def showEvent(self, event):
-        if not self.placed:
-            self.placed = True
-            self.place()
-
-    def place(self):
-        """Move the window to the bottom-right of the screen, above the taskbar."""
-        title_bar = self.frameGeometry().height() - self.height()
-        area = self.screen().availableGeometry()
-        self.move(
-            area.right() - self.frameGeometry().width() - MARGIN,
-            area.bottom() - self.height() - title_bar - MARGIN,
-        )
+    # Showing the window
 
     def return_to_work(self):
         if self.tray:
@@ -124,7 +111,7 @@ class MainWindow(QWidget):
             return
         box = QMessageBox(
             QMessageBox.Icon.Question,
-            "Study Assistant",
+            APP_NAME,
             "End the current session?",
             parent=self,
         )
