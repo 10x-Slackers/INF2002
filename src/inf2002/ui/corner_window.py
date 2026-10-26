@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-from inf2002.ui.style import APP_NAME, STYLE, app_icon
+from inf2002.ui import strings
+from inf2002.ui.style import STYLE, app_icon
 
 WIDTH = 300
 MARGIN = 16  # gap to the screen edge
@@ -14,7 +15,7 @@ class CornerWindow(QWidget):
     """
 
     def __init__(self, pages: list[QWidget]):
-        super().__init__(windowTitle=APP_NAME, windowIcon=app_icon())
+        super().__init__(windowTitle=strings.APP_NAME, windowIcon=app_icon())
         self.setStyleSheet(STYLE)
         # A plain layout (unlike QStackedLayout) ignores hidden pages, so the window
         # can take the visible page's height.

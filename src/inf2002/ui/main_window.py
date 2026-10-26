@@ -9,11 +9,11 @@ from inf2002.detector import Detector
 from inf2002.preferences import Preferences
 from inf2002.session import Session, State
 from inf2002.stats import summarize
+from inf2002.ui import strings
 from inf2002.ui.break_window import BreakWindow
 from inf2002.ui.corner_window import CornerWindow
 from inf2002.ui.session_page import SessionPage
 from inf2002.ui.start_page import StartPage
-from inf2002.ui.style import APP_NAME
 from inf2002.ui.tray import Tray
 
 
@@ -122,11 +122,11 @@ class MainWindow(CornerWindow):
             return
         box = QMessageBox(
             QMessageBox.Icon.Question,
-            APP_NAME,
-            "End the current session?",
+            strings.APP_NAME,
+            strings.CONFIRM_END,
             parent=self,
         )
-        end = box.addButton("End Session", QMessageBox.ButtonRole.AcceptRole)
+        end = box.addButton(strings.END_SESSION, QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
         box.exec()
         if box.clickedButton() is end:

@@ -2,7 +2,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton
 
-APP_NAME = "Study Assistant"
 GREEN = "#2e7d32"
 
 STYLE = f"""
@@ -52,9 +51,3 @@ def app_icon() -> QIcon:
     painter.drawEllipse(4, 4, 56, 56)
     painter.end()
     return QIcon(pixmap)
-
-
-def duration(seconds: float) -> str:
-    """A duration such as "30 minutes", or "30 seconds" in demo mode."""
-    unit, n = ("minute", seconds // 60) if seconds > 60 else ("second", seconds)
-    return f"{n:g} {unit}" + ("" if n == 1 else "s")
