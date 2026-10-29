@@ -47,9 +47,11 @@ def test_start():
         (State.WAITING_FOR_PAUSE, 1, SHORT_PAUSE, [STOP], State.SUGGESTING),
         (State.WAITING_FOR_PAUSE, 1, INACTIVITY, [INACT], State.SUGGESTING),
         (State.WAITING_FOR_PAUSE, 1, 0, [], State.WAITING_FOR_PAUSE),
-        # Timed postponement not yet over, then over
+        # Already pausing when waiting starts, so the signal fired earlier
+        (State.WAITING_FOR_PAUSE, 1, SHORT_PAUSE, [], State.SUGGESTING),
+        # Timed postponement not yet over, then over: remind right away
         (State.POSTPONED_TIMED, POSTPONE - 1, 0, [], State.POSTPONED_TIMED),
-        (State.POSTPONED_TIMED, POSTPONE, 0, [], State.WAITING_FOR_PAUSE),
+        (State.POSTPONED_TIMED, POSTPONE, 0, [], State.SUGGESTING),
         # Postponed 5 s ago and idle for 5 s: no input since postponing
         (State.POSTPONED_STOPPING_POINT, 5, 5, [], State.POSTPONED_STOPPING_POINT),
         # Postponed 5 s ago but idle for only 2 s: input resumed after postponing
@@ -140,3 +142,12 @@ def test_interval_restarts_on_return_to_active():
     assert s.state is State.ACTIVE
     s.tick(150 + INTERVAL)
     assert s.state is State.WAITING_FOR_PAUSE
+
+
+def test_timed_postponement_reminds_on_time_while_typing():
+    # "Remind me in 50 s" means 50 s, even if the user never pauses.
+    s = make(State.SUGGESTING)
+    s.postpone_timed(0)
+    for now in range(1, POSTPONE + 1):
+        s.tick(now, idle=0)  # typing the whole time
+    assert s.state is State.SUGGESTING

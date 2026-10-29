@@ -21,7 +21,7 @@ class State(Enum):
 NEXT = {
     State.ACTIVE: State.WAITING_FOR_PAUSE,
     State.WAITING_FOR_PAUSE: State.SUGGESTING,
-    State.POSTPONED_TIMED: State.WAITING_FOR_PAUSE,
+    State.POSTPONED_TIMED: State.SUGGESTING,  # "Remind me in…" reminds on time
     State.POSTPONED_STOPPING_POINT: State.WAITING_FOR_PAUSE,
     State.ON_BREAK: State.BREAK_COMPLETE,
     State.BREAK_COMPLETE: State.ACTIVE,
@@ -62,9 +62,13 @@ class Session:
 
     def tick(self, now: float, idle: float = 0.0, signals: list[Signal] = ()):
         # States without a timeout move on when their condition is met instead.
+        # A pause already under way counts too: its signal may have fired, and been
+        # ignored, before this state began (for example just before the interval ended).
         # Input in the first second after postponing is the click that postponed.
         ready = {
-            State.WAITING_FOR_PAUSE: bool(signals) or self.timer_only,
+            State.WAITING_FOR_PAUSE: (
+                bool(signals) or self.timer_only or idle >= self.prefs.short_pause
+            ),
             State.POSTPONED_STOPPING_POINT: idle < now - self.since - 1,
         }.get(self.state, self.remaining(now) == 0)
         if self.state is State.ACTIVE and Signal.INACTIVITY in signals:
