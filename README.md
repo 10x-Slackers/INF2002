@@ -1,1 +1,100 @@
 # Workflow-Aware Eye-Rest Assistant
+
+A desktop app that suggests eye-rest breaks during study sessions. When your eye-rest interval is up, it waits for a natural pause in your keyboard and mouse activity, or a switch to another app, before suggesting a break, so it doesn't interrupt you mid-task.
+
+INF2002 Human Computer Interaction, Team 36.
+
+## Requirements
+
+- Windows 10 or 11. macOS and Linux run too, but in timer-only mode for now (see [Platform support](#platform-support)).
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the right Python version and the dependencies for you. On Windows, in PowerShell:
+
+  ```powershell
+  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+  ```
+
+## Running
+
+From the repository folder:
+
+```sh
+uv sync
+uv run inf2002
+```
+
+The first run downloads Python and PySide6, which takes a minute or two.
+
+### Demo mode
+
+For demos and the user experiment, run:
+
+```sh
+uv run inf2002 --demo
+```
+
+Demo mode swaps minutes for seconds, so a whole session fits in a few minutes:
+
+| Setting | Normal | Demo |
+| --- | --- | --- |
+| Eye-rest interval choices | 20, 30, 45, 60 minutes | 20, 30, 45, 60 seconds |
+| Pause that counts as a stopping point | 10 seconds | 5 seconds |
+| Time away that counts as stepping away | 3 minutes | 30 seconds |
+| Break length | 20 seconds | 10 seconds |
+| "Remind me in…" | 10 minutes | 10 seconds |
+| "Break completed!" continues by itself after | 30 seconds | 10 seconds |
+
+## Using it
+
+1. **First launch.** A short guide explains how the assistant works. Reopen it any time with **Help**.
+2. **Start a session.** Pick an eye-rest interval and press **Start Session**. The assistant opens in the bottom-right corner and shows your study time and status.
+3. **Go back to your work.** Press **Return to work** to hide the assistant in the system tray. On Windows 11, the tray icon (a green dot) may be under the **^** arrow on the taskbar. Click it to bring the assistant back.
+4. **Break suggestions.** When the interval is up, the status changes to *Waiting for a pause*. At your next pause, "Good time for an eye break!" appears in the corner, without taking the keyboard from what you're doing:
+   - **Take a break now** shows a short guided break in the middle of the screen, then "Break completed!".
+   - **Remind me in 10 minutes** waits 10 minutes, then reminds you at your next pause.
+   - **Remind me at next stopping point** reminds you at your next pause after you get back to work.
+   - **Skip this break** starts the interval again.
+5. **End the session** with **End Session**, from the assistant or from "Break completed!". A summary shows your study time and how many breaks you took, skipped and postponed. Closing the window during a session asks before ending it.
+
+## Session log
+
+Every finished session adds one row to a CSV file, which opens in Excel or any spreadsheet:
+
+| Platform | File |
+| --- | --- |
+| Windows | `%APPDATA%\Study Assistant\sessions.csv` |
+| macOS | `~/Library/Application Support/Study Assistant/sessions.csv` |
+| Linux | `~/.local/share/Study Assistant/sessions.csv` |
+
+Columns: `started`, `interval_minutes`, `study_minutes`, `breaks_taken`, `breaks_skipped`, `reminders_postponed`, `opportunities_detected`.
+
+For the user experiment, copy the file after each participant, then delete the `Study Assistant` folder. That gives the next participant an empty log and shows them the first-use guide again.
+
+## Platform support
+
+| Platform | Pause detection | Notes |
+| --- | --- | --- |
+| Windows | Yes | Primary platform |
+| macOS | Not yet: timer-only | Reminders appear when the interval ends |
+| Linux | Not yet: timer-only | Needs `xcb-util-cursor` (Fedora) or `libxcb-cursor0` (Debian/Ubuntu). GNOME shows no tray icon without the AppIndicator extension; the assistant then minimises to the taskbar instead |
+
+The app only reads how long ago the last keyboard or mouse input was, and which app is in front. It never records keys, mouse positions, window titles or screenshots, and never uses the webcam or the network.
+
+## Development
+
+```sh
+uv sync --locked
+uv run ruff check .
+uv run ruff format --check .
+uv run pytest
+```
+
+`uv run python -m inf2002.activity` prints idle time and app switches live, for checking pause detection on a new machine.
+
+| Path | Contents |
+| --- | --- |
+| `src/inf2002/session.py` | Session state machine |
+| `src/inf2002/detector.py` | Turns idle time and app switches into pause signals |
+| `src/inf2002/stats.py` | Summary metrics and the CSV log |
+| `src/inf2002/activity.py` | Reads idle time and the foreground app from the OS |
+| `src/inf2002/ui/` | PySide6 windows; all on-screen text is in `ui/strings.py` |
+| `tests/` | Unit tests for the session, detector and statistics |
