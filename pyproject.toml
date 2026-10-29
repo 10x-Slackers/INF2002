@@ -23,6 +23,7 @@ module-name = "inf2002"
 
 [dependency-groups]
 dev = [
+    "pyinstaller>=6.22.3",
     "pytest>=9.1.1",
     "ruff>=0.17.2",
 ]

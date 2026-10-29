@@ -4,7 +4,33 @@ A desktop app that suggests eye-rest breaks during study sessions. When your eye
 
 INF2002 Human Computer Interaction, Team 36.
 
-## Requirements
+## Quick start: portable Windows app
+
+Two portable apps run on Windows 10 and 11 with nothing to install:
+
+| File | Use it for |
+| --- | --- |
+| `StudyAssistant.exe` | Real study sessions, with intervals in minutes |
+| `StudyAssistant-Demo.exe` | Demos and the user experiment: [demo mode](#demo-mode), with seconds instead of minutes |
+
+1. Copy the exe anywhere, for example the Desktop, and double-click it.
+2. The first time, Windows may show "Windows protected your PC", because the app isn't code-signed. Click **More info**, then **Run anyway**.
+
+The app takes a second or two to start, because it unpacks itself to a temporary folder each time.
+
+### Building the exe
+
+On Windows, run this from the repository folder. It installs [uv](https://docs.astral.sh/uv/) first if needed, which then provides Python and the dependencies:
+
+```powershell
+powershell -ExecutionPolicy ByPass -File .\build.ps1
+```
+
+It creates both exes in `dist\` (about 45 MB each) in about a minute.
+
+## Running from source
+
+You need:
 
 - Windows 10 or 11. macOS and Linux run too, but in timer-only mode for now (see [Platform support](#platform-support)).
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the right Python version and the dependencies for you. On Windows, in PowerShell:
@@ -13,9 +39,7 @@ INF2002 Human Computer Interaction, Team 36.
   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
   ```
 
-## Running
-
-From the repository folder:
+Then, from the repository folder:
 
 ```sh
 uv sync
@@ -26,7 +50,7 @@ The first run downloads Python and PySide6, which takes a minute or two.
 
 ### Demo mode
 
-For demos and the user experiment, run:
+For demos and the user experiment, use `StudyAssistant-Demo.exe`, or add `--demo`:
 
 ```sh
 uv run inf2002 --demo
