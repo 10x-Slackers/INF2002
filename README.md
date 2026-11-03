@@ -4,68 +4,24 @@ A desktop app that suggests eye-rest breaks during study sessions. When your eye
 
 INF2002 Human Computer Interaction, Team 36.
 
-## Quick start: portable Windows app
+<p align="center">
+  <img src=".github/images/break-countdown.png" alt="The guided break: look away from the screen, with a countdown ring" height="360">
+  <img src=".github/images/summary-window.png" alt="The end-of-session summary: study time, breaks taken, skipped and postponed, and break opportunities" height="360">
+</p>
 
-Two portable apps run on Windows 10 and 11 with nothing to install:
+## Download
+
+**[Download the latest release](https://github.com/inf2002/inf2002-team36-2026/releases/latest)**: no build or install needed. It has two portable apps for Windows 10 and 11:
 
 | File | Use it for |
 | --- | --- |
 | `StudyAssistant.exe` | Real study sessions, with intervals in minutes |
 | `StudyAssistant-Demo.exe` | Demos and the user experiment: [demo mode](#demo-mode), with seconds instead of minutes |
 
-1. Copy the exe anywhere, for example the Desktop, and double-click it.
+1. Download an exe, put it anywhere, for example the Desktop, and double-click it.
 2. The first time, Windows may show "Windows protected your PC", because the app isn't code-signed. Click **More info**, then **Run anyway**.
 
 The app takes a second or two to start, because it unpacks itself to a temporary folder each time.
-
-### Building the exe
-
-On Windows, run this from the repository folder. It installs [uv](https://docs.astral.sh/uv/) first if needed, which then provides Python and the dependencies:
-
-```powershell
-powershell -ExecutionPolicy ByPass -File .\build.ps1
-```
-
-It creates both exes in `dist\` (about 45 MB each) in about a minute.
-
-## Running from source
-
-You need:
-
-- Windows 10 or 11. macOS and Linux run too, but in timer-only mode for now (see [Platform support](#platform-support)).
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the right Python version and the dependencies for you. On Windows, in PowerShell:
-
-  ```powershell
-  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-  ```
-
-Then, from the repository folder:
-
-```sh
-uv sync
-uv run inf2002
-```
-
-The first run downloads Python and PySide6, which takes a minute or two.
-
-### Demo mode
-
-For demos and the user experiment, use `StudyAssistant-Demo.exe`, or add `--demo`:
-
-```sh
-uv run inf2002 --demo
-```
-
-Demo mode swaps minutes for seconds, so a whole session fits in a few minutes:
-
-| Setting | Normal | Demo |
-| --- | --- | --- |
-| Eye-rest interval choices | 20, 30, 45, 60 minutes | 20, 30, 45, 60 seconds |
-| Pause that counts as a stopping point | 10 seconds | 5 seconds |
-| Time away that counts as stepping away | 3 minutes | 30 seconds |
-| Break length | 20 seconds | 10 seconds |
-| "Remind me in…" | 10 minutes | 10 seconds |
-| "Break completed!" continues by itself after | 30 seconds | 10 seconds |
 
 ## Using it
 
@@ -78,6 +34,19 @@ Demo mode swaps minutes for seconds, so a whole session fits in a few minutes:
    - **Remind me at next stopping point** reminds you at your next pause after you get back to work.
    - **Skip this break** starts the interval again.
 5. **End the session** with **End Session**, from the assistant or from "Break completed!". A summary shows your study time and how many breaks you took, skipped and postponed. Closing the window during a session asks before ending it.
+
+## Demo mode
+
+`StudyAssistant-Demo.exe` swaps minutes for seconds, so a whole session fits in a few minutes:
+
+| Setting | Normal | Demo |
+| --- | --- | --- |
+| Eye-rest interval choices | 20, 30, 45, 60 minutes | 20, 30, 45, 60 seconds |
+| Pause that counts as a stopping point | 10 seconds | 5 seconds |
+| Time away that counts as stepping away | 3 minutes | 30 seconds |
+| Break length | 20 seconds | 10 seconds |
+| "Remind me in…" | 10 minutes | 10 seconds |
+| "Break completed!" continues by itself after | 30 seconds | 10 seconds |
 
 ## Session log
 
@@ -93,7 +62,7 @@ Columns: `started`, `interval_minutes`, `study_minutes`, `breaks_taken`, `breaks
 
 For the user experiment, copy the file after each participant, then delete the `Study Assistant` folder. That gives the next participant an empty log and shows them the first-use guide again.
 
-## Platform support
+## Platform support and privacy
 
 | Platform | Pause detection | Notes |
 | --- | --- | --- |
@@ -103,7 +72,36 @@ For the user experiment, copy the file after each participant, then delete the `
 
 The app only reads how long ago the last keyboard or mouse input was, and which app is in front. It never records keys, mouse positions, window titles or screenshots, and never uses the webcam or the network.
 
-## Development
+## For developers
+
+### Running from source
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs the right Python version and the dependencies for you. On Windows, in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+Then, from the repository folder:
+
+```sh
+uv sync
+uv run inf2002          # or: uv run inf2002 --demo
+```
+
+The first run downloads Python and PySide6, which takes a minute or two.
+
+### Building the exe
+
+On Windows, run this from the repository folder. It installs uv first if needed, which then provides Python and the dependencies:
+
+```powershell
+powershell -ExecutionPolicy ByPass -File .\build.ps1
+```
+
+It creates both exes in `dist\` (about 45 MB each) in about a minute.
+
+### Checks
 
 ```sh
 uv sync --locked
@@ -113,6 +111,8 @@ uv run pytest
 ```
 
 `uv run python -m inf2002.activity` prints idle time and app switches live, for checking pause detection on a new machine.
+
+### Layout
 
 | Path | Contents |
 | --- | --- |
