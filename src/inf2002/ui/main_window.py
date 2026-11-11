@@ -4,17 +4,19 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QStandardPaths, QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QSystemTrayIcon
 
 from inf2002 import activity
 from inf2002.detector import Detector
-from inf2002.preferences import Preferences
+from inf2002.preference_store import load_preferences, save_preferences
+from inf2002.preferences import DEMO, Preferences
 from inf2002.session import Session, State
 from inf2002.stats import append_csv, summarize
 from inf2002.ui import strings
 from inf2002.ui.break_window import BreakWindow
 from inf2002.ui.corner_window import CornerWindow
 from inf2002.ui.guide_page import GuidePage
+from inf2002.ui.preferences_dialog import PreferencesDialog
 from inf2002.ui.session_page import SessionPage
 from inf2002.ui.start_page import StartPage
 from inf2002.ui.summary_page import SummaryPage
@@ -29,6 +31,13 @@ class MainWindow(CornerWindow):
     the session with a one-second ticker."""
 
     def __init__(self, prefs: Preferences):
+        # Settings are stored locally and independently for normal and demo mode.
+        self.defaults = prefs
+        self.demo_mode = prefs == DEMO
+        data = QStandardPaths.StandardLocation.AppDataLocation
+        self.data_dir = Path(QStandardPaths.writableLocation(data))
+        self.settings_path = self.data_dir / "reminder-preferences.json"
+        prefs = load_preferences(self.settings_path, prefs, self.demo_mode)
         # Without an activity backend for this platform, sessions run timer-only.
         self.monitor = activity.backend()
         self.detector = Detector(prefs.short_pause, prefs.inactivity)
@@ -46,14 +55,13 @@ class MainWindow(CornerWindow):
 
         self.start_page.start_clicked.connect(self.start)
         self.start_page.help_clicked.connect(self.show_guide)
+        self.start_page.preferences_clicked.connect(self.show_preferences)
         self.session_page.return_clicked.connect(self.return_to_work)
         self.session_page.end_clicked.connect(self.end)
         self.summary_page.finish_clicked.connect(self.finish)
         self.guide_page.done.connect(self.guide_done)
 
         # The session log and the "guide seen" marker live in the app data folder.
-        data = QStandardPaths.StandardLocation.AppDataLocation
-        self.data_dir = Path(QStandardPaths.writableLocation(data))
         self.csv_path = self.data_dir / "sessions.csv"
         if not (self.data_dir / "guide-seen").exists():
             self.show_guide()
@@ -76,6 +84,27 @@ class MainWindow(CornerWindow):
             self.tray = Tray(self)
             self.tray.open_clicked.connect(self.reopen)
             self.tray.quit_clicked.connect(self.quit)
+
+    # Reminder preferences (available from start page, not during a session)
+
+    def show_preferences(self):
+        dialog = PreferencesDialog(
+            self.session.prefs, self.defaults, self.demo_mode, parent=self
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        updated = dialog.preferences()
+        try:
+            save_preferences(self.settings_path, updated, self.demo_mode)
+        except OSError as exc:
+            QMessageBox.warning(
+                self, strings.PREFERENCES, f"Could not save preferences: {exc}"
+            )
+            return
+        self.session.prefs = updated
+        self.start_page.set_preferences(updated)
+        self.break_window.prefs = updated
+        self.break_window.suggestion.set_postpone(updated.postpone)
 
     # Session
 

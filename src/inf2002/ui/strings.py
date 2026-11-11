@@ -7,6 +7,15 @@ SELECT_INTERVAL = "Select eye-rest interval"
 START_HINT = "Reminders wait for a natural pause in your work, not a fixed time."
 START_SESSION = "Start Session"
 HELP = "Help"
+PREFERENCES = "Preferences"
+PREFERENCES_TITLE = "Reminder preferences"
+PREFERENCES_HINT = "Choose when to take eye rests and how long to postpone a reminder."
+DEFAULT_INTERVAL = "Default eye-rest interval"
+POSTPONE_DURATION = "Remind me later duration"
+PREFERENCES_APPLY_HINT = (
+    "Changes apply to your next study session and are saved on this device."
+)
+RESET_DEFAULTS = "Reset to defaults"
 
 # First-use guide: (title, text) per step
 GUIDE_STEPS = (
