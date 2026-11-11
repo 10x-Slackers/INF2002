@@ -21,15 +21,22 @@ class SuggestionPage(QWidget):
         layout = QVBoxLayout(self, spacing=6)
         layout.addWidget(label(strings.SUGGESTION_TITLE, "title"))
         layout.addWidget(button(strings.TAKE_BREAK, self.take_break, "primary"))
-        layout.addWidget(
-            button(strings.REMIND_IN.format(wait=wait), self.postpone_timed)
+        self.postpone_button = button(
+            strings.REMIND_IN.format(wait=wait), self.postpone_timed
         )
+        layout.addWidget(self.postpone_button)
         # Stopping points need activity detection, so this option needs it too.
         if not timer_only:
             layout.addWidget(
                 button(strings.REMIND_AT_STOPPING_POINT, self.postpone_stopping_point)
             )
         layout.addWidget(button(strings.SKIP_BREAK, self.skip))
+
+    def set_postpone(self, seconds: float):
+        """Keep the suggested action label consistent with the saved duration."""
+        self.postpone_button.setText(
+            strings.REMIND_IN.format(wait=strings.duration(seconds))
+        )
 
 
 class Ring(QWidget):

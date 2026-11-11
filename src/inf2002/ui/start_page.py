@@ -11,27 +11,33 @@ class StartPage(QWidget):
 
     start_clicked = Signal(float)  # the chosen interval in seconds
     help_clicked = Signal()
+    preferences_clicked = Signal()
 
     def __init__(self, prefs: Preferences):
         super().__init__()
-        interval = QComboBox()
+        self.interval = QComboBox()
         for seconds in prefs.intervals:
-            interval.addItem(strings.duration(seconds), seconds)
-        interval.setCurrentIndex(prefs.intervals.index(prefs.interval))
+            self.interval.addItem(strings.duration(seconds), seconds)
+        self.set_preferences(prefs)
         start = button(
             strings.START_SESSION,
-            lambda: self.start_clicked.emit(interval.currentData()),
+            lambda: self.start_clicked.emit(self.interval.currentData()),
             "primary",
         )
 
         layout = QVBoxLayout(self, spacing=6)
         layout.addWidget(label(strings.APP_NAME, "title"))
         layout.addWidget(label(strings.SELECT_INTERVAL))
-        layout.addWidget(interval)
+        layout.addWidget(self.interval)
         layout.addWidget(label(strings.START_HINT, "hint"))
         buttons = QHBoxLayout()
         buttons.addWidget(button(strings.HELP, self.help_clicked))
+        buttons.addWidget(button(strings.PREFERENCES, self.preferences_clicked))
         buttons.addWidget(start, stretch=1)
 
         layout.addStretch()
         layout.addLayout(buttons)
+
+    def set_preferences(self, prefs: Preferences):
+        """Update the choice shown on the start page after saving preferences."""
+        self.interval.setCurrentIndex(self.interval.findData(prefs.interval))
