@@ -31,9 +31,8 @@ class Tray(QSystemTrayIcon):
     def show_hint_once(self):
         """Windows 11 hides new tray icons behind the ^ arrow, so point it out once."""
         if not self.hint_shown:
-            self.showMessage(
-                strings.APP_NAME,
-                strings.TRAY_HINT,
-                self.icon(),
-            )
+            self.notify(strings.TRAY_HINT)
             self.hint_shown = True
+
+    def notify(self, message: str):
+        self.showMessage(strings.APP_NAME, message, self.icon())

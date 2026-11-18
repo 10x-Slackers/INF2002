@@ -17,6 +17,7 @@ QFrame#card {{ border: 1px solid #d0d0d0; border-radius: 10px; }}
 #hint, #activity {{ color: #808080; }}
 #status {{ border-radius: 13px; padding: 4px 14px; font-weight: 600; }}
 #banner {{ background: #e8f4ea; color: #1b3d1f; border-radius: 8px; }}
+#error {{ background: #fdecea; color: #611a15; border-radius: 8px; }}
 QPushButton {{
     padding: 5px 10px; border-radius: 6px;
     border: 1px solid palette(dark); background: palette(button);

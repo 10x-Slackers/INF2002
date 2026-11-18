@@ -29,12 +29,18 @@ class CornerWindow(QWidget):
         self.show_page(pages[0])
 
     def show_page(self, page: QWidget, width: int = WIDTH, centre: bool = False):
-        self.page, self.centre = page, centre
+        self.page, self.page_width, self.centre = page, width, centre
         for other in self.pages:
             other.setVisible(other is page)
         self.setFixedSize(width, page.heightForWidth(width))
         if self.placed:
             self.place()
+
+    def refit(self, page: QWidget):
+        """Take the new height of `page` if it is showing, for example after its
+        text changed."""
+        if self.page is page:
+            self.show_page(page, self.page_width, self.centre)
 
     def showEvent(self, event):
         if not self.placed:

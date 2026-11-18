@@ -60,7 +60,19 @@ Every finished session adds one row to a CSV file, which opens in Excel or any s
 
 Columns: `started`, `interval_minutes`, `study_minutes`, `breaks_taken`, `breaks_skipped`, `reminders_postponed`, `opportunities_detected`.
 
-For the user experiment, copy the file after each participant, then delete the `Study Assistant` folder. That gives the next participant an empty log and shows them the first-use guide again.
+For the user experiment, copy the file after each participant, quit the assistant (right-click its tray icon, then **Quit**), then delete the `Study Assistant` folder. That gives the next participant an empty log and shows them the first-use guide again.
+
+## If something goes wrong
+
+The assistant says what happened and keeps your session going:
+
+- **The session log can't be saved**, for example because `sessions.csv` is open in Excel: the summary still appears, with **Try again**. Close Excel and press it, or press **Finish** and the session is saved after your next one.
+- **Your computer sleeps during a session**: the time asleep isn't counted as study time, and the eye-rest interval starts again when you're back.
+- **Pause detection stops working**: the session carries on in timer-only mode, and detection is tried again at the next session.
+- **You open the app again while it's running**: the running assistant comes forward instead of a second copy starting.
+- **Settings can't be saved**: your choices still apply until you close the assistant.
+
+[docs/error-recovery.md](docs/error-recovery.md) lists every error case (E1 to E7) with its message and recovery.
 
 ## Platform support and privacy
 
@@ -119,6 +131,9 @@ uv run pytest
 | `src/inf2002/session.py` | Session state machine |
 | `src/inf2002/detector.py` | Turns idle time and app switches into pause signals |
 | `src/inf2002/stats.py` | Summary metrics and the CSV log |
+| `src/inf2002/sleep.py` | Notices when the computer slept during a session |
 | `src/inf2002/activity.py` | Reads idle time and the foreground app from the OS |
 | `src/inf2002/ui/` | PySide6 windows; all on-screen text is in `ui/strings.py` |
-| `tests/` | Unit tests for the session, detector and statistics |
+| `src/inf2002/ui/single_instance.py` | Keeps to one running assistant per user |
+| `tests/` | Unit tests for the session, detector, statistics and preferences, and for error recovery, including the app window on an offscreen display |
+| `docs/error-recovery.md` | Error cases E1 to E7 and how the app recovers from each |

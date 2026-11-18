@@ -13,6 +13,11 @@ import time
 from ctypes import wintypes
 from typing import Protocol
 
+# What a backend can raise when it can't read the system: an OS call failing
+# (OSError), an OS function or library that is missing (AttributeError), or a
+# value ctypes can't convert (ValueError, ctypes.ArgumentError).
+BACKEND_ERRORS = (OSError, AttributeError, ValueError, ctypes.ArgumentError)
+
 
 class ActivityBackend(Protocol):
     def idle_seconds(self) -> float: ...
@@ -33,7 +38,10 @@ class WindowsBackend:
         self.pid = wintypes.DWORD()
 
     def idle_seconds(self) -> float:
-        self.user32.GetLastInputInfo(ctypes.byref(self.info))
+        # A zero return means the call failed and `dwTime` is stale, so raise
+        # instead of reporting a wrong idle time (error case E4, see docs/error-recovery.md).
+        if not self.user32.GetLastInputInfo(ctypes.byref(self.info)):
+            raise ctypes.WinError()
         # Both are 32-bit millisecond tick counts; the mask handles the wrap-around.
         return ((self.kernel32.GetTickCount() - self.info.dwTime) & 0xFFFFFFFF) / 1000
 
@@ -46,11 +54,28 @@ class WindowsBackend:
         return None if self.pid.value == os.getpid() else str(self.pid.value)
 
 
-def backend() -> ActivityBackend | None:
-    """The backend for this platform, or None, which means timer-only mode."""
+def platform_backend() -> ActivityBackend | None:
+    """The backend for this platform, without checking that it works."""
     if sys.platform == "win32":
         return WindowsBackend()
     return None  # macOS and Linux backends come later
+
+
+def backend() -> ActivityBackend | None:
+    """A working backend for this platform, or None, which means timer-only mode.
+
+    The backend is tried once here, so one that can't read the system (for example
+    a missing OS function, or a remote desktop that hides input) starts the app in
+    timer-only mode instead of failing on every tick.
+    """
+    try:
+        monitor = platform_backend()
+        if monitor is not None:
+            monitor.idle_seconds()
+            monitor.foreground_app()
+        return monitor
+    except BACKEND_ERRORS:
+        return None
 
 
 if __name__ == "__main__":

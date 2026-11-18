@@ -86,6 +86,45 @@ LOOK_AWAY_TIP = "Focus on something far away and blink slowly."
 BREAK_COMPLETED = "Break completed!"
 CONTINUE_STUDYING = "Continue Studying ({seconds}s)"
 
+# Error recovery (see docs/error-recovery.md for each case)
+# E4, shown in the session banner, above the TIMER_ONLY notice that explains more
+DETECTION_LOST = "Activity detection stopped working. Your session continues."
+WOKE_UP = (  # E3, shown in the session banner
+    "Welcome back. Your computer was asleep, so that time isn't counted and "
+    "your eye-rest interval has restarted."
+)
+LOG_NOT_SAVED = (  # E2, shown on the summary page
+    "This session couldn't be added to the session log: {reason}. "
+    "Press Try again, or Finish to try again after your next session."
+)
+LOG_LOCKED = "the file is open in another program, such as Excel, or is read-only"
+TRY_AGAIN = "Try again"
+LOG_NOT_SAVED_ON_QUIT = (  # E2, when quitting with sessions still unsaved
+    "{sessions} couldn't be added to the session log: {reason}. "
+    "Quitting now loses their results."
+)
+UNSAVED_SESSIONS = ("1 finished session", "{count} finished sessions")
+QUIT_ANYWAY = "Quit anyway"
+GUIDE_NOT_SAVED = (  # E6
+    "The assistant couldn't save to its data folder, so this guide will show "
+    "again next time: {reason}."
+)
+PREFERENCES_NOT_SAVED = (  # E6
+    "Your preferences apply until you close the assistant, but couldn't be saved "
+    "for next time: {reason}."
+)
+ALREADY_RUNNING = (  # E5, when the running copy is in the other mode
+    "Study Assistant is already running in {mode}. To use {other} instead, first "
+    "quit the running assistant: right-click its tray icon and choose Quit."
+)
+ALREADY_RUNNING_NOT_RESPONDING = (  # E5, when the running copy doesn't reply
+    "Study Assistant is already running but isn't responding. Wait a moment and "
+    "try again, or end it in Task Manager (Activity Monitor on a Mac), then open "
+    "the assistant again."
+)
+DEMO_MODE = "demo mode"
+NORMAL_MODE = "normal mode"
+
 # Summary page: metric names, in display order
 SUMMARY_TITLE = "Today's Study Summary"
 METRICS = (
@@ -102,6 +141,13 @@ TRAY_OPEN = "Open"
 TRAY_QUIT = "Quit"
 TRAY_HINT = "Your session is still running. Reopen the assistant from its tray icon."
 CONFIRM_END = "End the current session?"
+
+
+def reason(error: OSError, text: str | None = None) -> str:
+    """Why a file couldn't be written, in words, such as "No space left on device
+    (C:\\...\\sessions.csv)". `text` replaces the OS's own description."""
+    text = text or error.strerror or str(error)
+    return f"{text} ({error.filename})" if error.filename else text
 
 
 def duration(seconds: float) -> str:

@@ -17,13 +17,34 @@ def main() -> None:
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")
 
     # Imported here so the core modules can be imported without Qt.
-    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication, QMessageBox
 
     from inf2002.ui import MainWindow, strings
+    from inf2002.ui.single_instance import SingleInstance
 
     app = QApplication(sys.argv)
     app.setApplicationName(strings.APP_NAME)  # names the app data folder
     app.setStyle("Fusion")
+
+    # If the assistant is already running, bring it forward instead (error case E5).
+    mode = "demo" if args.demo else "normal"
+    instance = SingleInstance(mode)
+    running = instance.running_mode()
+    names = {"demo": strings.DEMO_MODE, "normal": strings.NORMAL_MODE}
+    if running is not None:
+        if running not in names:  # it accepted the connection but never replied
+            text = strings.ALREADY_RUNNING_NOT_RESPONDING
+            QMessageBox.warning(None, strings.APP_NAME, text)
+        elif running != mode:
+            text = strings.ALREADY_RUNNING.format(
+                mode=names[running], other=names[mode]
+            )
+            QMessageBox.information(None, strings.APP_NAME, text)
+        return
+    # Listen before building the window, so a launch moments later finds this copy.
+    instance.listen()
+
     window = MainWindow(DEMO if args.demo else Preferences())
+    instance.activated.connect(window.reopen)
     window.show()
     sys.exit(app.exec())

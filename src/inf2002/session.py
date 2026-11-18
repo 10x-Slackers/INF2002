@@ -14,6 +14,7 @@ class State(Enum):
     POSTPONED_STOPPING_POINT = auto()
     ON_BREAK = auto()
     BREAK_COMPLETE = auto()
+    AWAY = auto()  # the computer was asleep; not counted as study time
     ENDED = auto()
 
 
@@ -89,6 +90,17 @@ class Session:
         self._enter(State.ACTIVE, now)
 
     def continue_(self, now: float):
+        self._enter(State.ACTIVE, now)
+
+    def resume_after_sleep(self, asleep_since: float, now: float):
+        """Restart the interval after the computer slept from `asleep_since` to `now`
+        (error case E3).
+
+        The sleep is logged as AWAY, so it doesn't count as study time, and any
+        reminder, postponement or break in progress is dropped: the user has been
+        away from the screen for longer than a break, so the interval starts again.
+        """
+        self._enter(State.AWAY, asleep_since)
         self._enter(State.ACTIVE, now)
 
     def end(self, now: float):

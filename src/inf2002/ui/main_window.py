@@ -11,7 +11,8 @@ from inf2002.detector import Detector
 from inf2002.preference_store import load_preferences, save_preferences
 from inf2002.preferences import DEMO, Preferences
 from inf2002.session import Session, State
-from inf2002.stats import append_csv, summarize
+from inf2002.sleep import SleepWatch
+from inf2002.stats import Row, append_pending, summarize
 from inf2002.ui import strings
 from inf2002.ui.break_window import BreakWindow
 from inf2002.ui.corner_window import CornerWindow
@@ -23,25 +24,39 @@ from inf2002.ui.summary_page import SummaryPage
 from inf2002.ui.tray import Tray
 
 WIDE = 340  # for the guide, which has more to say
+# E4: failed reads in a row, one per second, before detection counts as lost. A
+# single failure, for example while the screen locks or unlocks, is ignored.
+MAX_READ_FAILURES = 5
 SUMMARY_WIDTH = 480  # centred and roomy, like the break countdown
+# States that move on because of user activity, so need a fresh reading to do so.
+WAITS_FOR_ACTIVITY = (State.WAITING_FOR_PAUSE, State.POSTPONED_STOPPING_POINT)
 
 
 class MainWindow(CornerWindow):
     """The assistant window: the guide, start, session and summary pages. It drives
-    the session with a one-second ticker."""
+    the session with a one-second ticker.
 
-    def __init__(self, prefs: Preferences):
+    It also recovers from the errors listed in docs/error-recovery.md (E1 to E7);
+    each recovery is marked with its case number below.
+    """
+
+    def __init__(self, prefs: Preferences, data_dir: Path | None = None):
+        """`data_dir` holds the settings and session log; tests pass a temporary
+        folder instead of the user's app data folder."""
         # Settings are stored locally and independently for normal and demo mode.
         self.defaults = prefs
         self.demo_mode = prefs == DEMO
-        data = QStandardPaths.StandardLocation.AppDataLocation
-        self.data_dir = Path(QStandardPaths.writableLocation(data))
+        if data_dir is None:
+            data = QStandardPaths.StandardLocation.AppDataLocation
+            data_dir = Path(QStandardPaths.writableLocation(data))
+        self.data_dir = data_dir
         self.settings_path = self.data_dir / "reminder-preferences.json"
         prefs = load_preferences(self.settings_path, prefs, self.demo_mode)
-        # Without an activity backend for this platform, sessions run timer-only.
+        # E1: without a working activity backend, sessions run timer-only.
         self.monitor = activity.backend()
-        self.detector = Detector(prefs.short_pause, prefs.inactivity)
         self.idle = 0.0
+        # E2: finished sessions not yet in the CSV log, oldest first.
+        self.unsaved: list[Row] = []
         self.session = Session(prefs, timer_only=self.monitor is None)
 
         self.start_page = StartPage(prefs)
@@ -59,6 +74,7 @@ class MainWindow(CornerWindow):
         self.session_page.return_clicked.connect(self.return_to_work)
         self.session_page.end_clicked.connect(self.end)
         self.summary_page.finish_clicked.connect(self.finish)
+        self.summary_page.retry_clicked.connect(self.save_log)
         self.guide_page.done.connect(self.guide_done)
 
         # The session log and the "guide seen" marker live in the app data folder.
@@ -96,11 +112,13 @@ class MainWindow(CornerWindow):
         updated = dialog.preferences()
         try:
             save_preferences(self.settings_path, updated, self.demo_mode)
-        except OSError as exc:
+        except OSError as error:
+            # E6: the choice still applies for now; only remembering it failed.
             QMessageBox.warning(
-                self, strings.PREFERENCES, f"Could not save preferences: {exc}"
+                self,
+                strings.PREFERENCES,
+                strings.PREFERENCES_NOT_SAVED.format(reason=strings.reason(error)),
             )
-            return
         self.session.prefs = updated
         self.start_page.set_preferences(updated)
         self.break_window.prefs = updated
@@ -109,24 +127,90 @@ class MainWindow(CornerWindow):
     # Session
 
     def start(self, interval: float):
+        # E1/E4: if detection was unavailable, it may work now, so try it again.
+        if self.monitor is None:
+            self.monitor = activity.backend()
+            self.set_timer_only(self.monitor is None)
+        prefs = self.session.prefs
+        self.detector = Detector(prefs.short_pause, prefs.inactivity)
+        self.idle, self.read_failures, self.woke = 0.0, 0, False
         self.started_at = datetime.now()
-        self.session.start(time.monotonic(), interval)
+        self.last_tick = time.monotonic()
+        # E3: a gap as long as stepping away, with no ticks, means the PC slept.
+        self.sleep_watch = SleepWatch(prefs.inactivity, time.time())
+        self.session.start(self.last_tick, interval)
         self.session_page.show_banner()
         self.refresh()  # before showing the page, so it is measured with its content
         self.show_page(self.session_page)
         self.ticker.start()
 
+    def resume_if_slept(self, now: float) -> bool:
+        """E3: if the computer slept since the last check, don't count the sleep as
+        study time, and start the interval again. Returns whether it slept."""
+        if not self.sleep_watch.check(time.time()):
+            return False
+        self.session.resume_after_sleep(max(self.last_tick, self.session.since), now)
+        self.last_tick = now
+        self.woke = True
+        self.notify(strings.WOKE_UP)
+        return True
+
     def tick(self):
-        signals = []
+        now = time.monotonic()
+        self.resume_if_slept(now)
+        self.last_tick = now
+        signals, fresh = [], self.monitor is None  # timer-only needs no reading
         if self.monitor:
-            self.idle = self.monitor.idle_seconds()
-            signals = self.detector.tick(self.idle, self.monitor.foreground_app())
-        self.session.tick(time.monotonic(), self.idle, signals)
+            try:
+                idle, app = self.monitor.idle_seconds(), self.monitor.foreground_app()
+            except activity.BACKEND_ERRORS:  # E4: keep the last reading for now
+                self.read_failures += 1
+                if self.read_failures >= MAX_READ_FAILURES:
+                    self.lose_activity_detection()
+            else:
+                self.read_failures, self.idle, fresh = 0, idle, True
+                signals = self.detector.tick(idle, app)
+                # The first reading after waking can count the sleep as idle time;
+                # the detector has now seen it, so it won't count it later either.
+                if self.woke:
+                    signals, self.woke = [], False
+        # A stale reading mustn't count as activity or a pause.
+        if fresh or self.session.state not in WAITS_FOR_ACTIVITY:
+            self.session.tick(now, self.idle, signals)
         self.refresh()
+
+    def lose_activity_detection(self):
+        """E4: activity detection kept failing mid-session, so switch to timer-only
+        mode and say so, instead of failing on every tick."""
+        self.monitor, self.idle = None, 0.0
+        self.set_timer_only(True)
+        if self.session.state is State.POSTPONED_STOPPING_POINT:
+            # Without detection there is no stopping point to wait for, so wait for
+            # the postpone time instead of reminding again at once.
+            self.session.postpone_timed(time.monotonic())
+        self.notify(strings.DETECTION_LOST)
+
+    def set_timer_only(self, timer_only: bool):
+        self.session.timer_only = timer_only
+        self.session_page.set_timer_only(timer_only)
+        self.break_window.set_timer_only(timer_only)
+        self.refit(self.session_page)
+
+    def notify(self, message: str):
+        """Show a message in the session banner, and as a tray notification if the
+        assistant is hidden in the tray."""
+        self.session_page.show_banner(message)
+        self.refit(self.session_page)
+        if self.tray and not self.isVisible():
+            self.tray.notify(message)
 
     def act(self, action):
         """Apply a user action from the break window, such as `session.skip`."""
-        action(time.monotonic())
+        now = time.monotonic()
+        # A click just after waking, before the next tick, is on a reminder that
+        # the wake-up has dismissed.
+        if not self.resume_if_slept(now):
+            action(now)
         self.refresh()
 
     def refresh(self):
@@ -144,12 +228,31 @@ class MainWindow(CornerWindow):
     def end(self):
         """End the session, log it and show the summary."""
         self.ticker.stop()
-        self.session.end(time.monotonic())
+        now = time.monotonic()
+        self.resume_if_slept(now)  # so a sleep just before isn't study time
+        self.session.end(now)
         summary = summarize(self.session.log)
-        append_csv(self.csv_path, self.started_at, self.session.interval, summary)
+        self.unsaved.append((self.started_at, self.session.interval, summary))
         self.summary_page.show_summary(summary)
-        self.show_page(self.summary_page, SUMMARY_WIDTH, centre=True)
+        self.save_log()
         self.refresh()
+
+    def write_log(self) -> OSError | None:
+        """Add unsaved sessions to the CSV log. Returns the error if that failed."""
+        try:
+            append_pending(self.csv_path, self.unsaved)
+        except OSError as error:
+            return error
+        return None
+
+    def save_log(self):
+        """Add unsaved sessions to the CSV log and show the summary, with the reason
+        and Try again if that failed (E2)."""
+        error = self.write_log()
+        self.summary_page.show_save_error(
+            error and strings.LOG_NOT_SAVED.format(reason=why_unsaved(error))
+        )
+        self.show_page(self.summary_page, SUMMARY_WIDTH, centre=True)
 
     def finish(self):
         self.session.finish()
@@ -162,9 +265,17 @@ class MainWindow(CornerWindow):
         self.show_page(self.guide_page, WIDE)
 
     def guide_done(self):
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        (self.data_dir / "guide-seen").touch()
         self.show_page(self.start_page)
+        try:
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+            (self.data_dir / "guide-seen").touch()
+        except OSError as error:
+            # E6: the app still works; the guide just shows again next launch.
+            QMessageBox.warning(
+                self,
+                strings.APP_NAME,
+                strings.GUIDE_NOT_SAVED.format(reason=strings.reason(error)),
+            )
 
     # Showing the window
 
@@ -192,6 +303,8 @@ class MainWindow(CornerWindow):
 
     def closeEvent(self, event):
         if self.session.state in (State.IDLE, State.ENDED):
+            if self.unsaved and not self.confirm_quit_unsaved():
+                event.ignore()
             return
         box = QMessageBox(
             QMessageBox.Icon.Question,
@@ -208,3 +321,37 @@ class MainWindow(CornerWindow):
         if box.clickedButton() is end:
             self.end()
             self.reopen()
+
+    def confirm_quit_unsaved(self) -> bool:
+        """E2: before quitting with sessions not yet in the log, try once more, then
+        offer Try again, Quit anyway or Cancel. Returns whether to quit."""
+        while error := self.write_log():
+            count = len(self.unsaved)
+            singular, plural = strings.UNSAVED_SESSIONS
+            sessions = singular if count == 1 else plural.format(count=count)
+            box = QMessageBox(
+                QMessageBox.Icon.Warning,
+                strings.APP_NAME,
+                strings.LOG_NOT_SAVED_ON_QUIT.format(
+                    sessions=sessions, reason=why_unsaved(error)
+                ),
+                parent=self,
+            )
+            retry = box.addButton(strings.TRY_AGAIN, QMessageBox.ButtonRole.AcceptRole)
+            quit_ = box.addButton(
+                strings.QUIT_ANYWAY, QMessageBox.ButtonRole.DestructiveRole
+            )
+            box.addButton(QMessageBox.StandardButton.Cancel)
+            box.exec()
+            if box.clickedButton() is quit_:
+                return True
+            if box.clickedButton() is not retry:
+                return False
+        return True
+
+
+def why_unsaved(error: OSError) -> str:
+    """E2: why the session log couldn't be written."""
+    # Excel locks files it has open, which Windows reports as PermissionError.
+    locked = isinstance(error, PermissionError)
+    return strings.reason(error, strings.LOG_LOCKED if locked else None)

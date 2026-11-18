@@ -4,7 +4,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from inf2002.stats import Summary
 from inf2002.ui import strings
 from inf2002.ui.session_page import clock
-from inf2002.ui.style import button, centred
+from inf2002.ui.style import button, centred, label
 
 
 def metric(name: str, value_style: str) -> tuple[QLabel, QWidget]:
@@ -35,6 +35,7 @@ class SummaryPage(QWidget):
     the break counts."""
 
     finish_clicked = Signal()
+    retry_clicked = Signal()  # try again to add the session to the log
 
     def __init__(self):
         super().__init__()
@@ -47,6 +48,11 @@ class SummaryPage(QWidget):
         ]
         finish = button(strings.FINISH, self.finish_clicked, "primary")
         finish.setFixedWidth(200)
+        # Shown only when the session couldn't be added to the log (error case E2).
+        self.save_error = label("", "error")
+        self.save_error.setContentsMargins(10, 8, 10, 8)
+        self.retry = button(strings.TRY_AGAIN, self.retry_clicked)
+        self.retry.setFixedWidth(200)
 
         layout = QVBoxLayout(self, spacing=14)
         layout.setContentsMargins(28, 24, 28, 24)
@@ -54,7 +60,10 @@ class SummaryPage(QWidget):
         layout.addWidget(card(study[1]))
         layout.addWidget(card(taken[1], skipped[1], postponed[1]))
         layout.addWidget(card(opportunities[1]))
+        layout.addWidget(self.save_error)
+        layout.addWidget(self.retry, alignment=Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(finish, alignment=Qt.AlignmentFlag.AlignCenter)
+        self.show_save_error(None)
 
     def show_summary(self, summary: Summary):
         numbers = (
@@ -66,3 +75,9 @@ class SummaryPage(QWidget):
         )
         for value, number in zip(self.values, numbers):
             value.setText(str(number))
+
+    def show_save_error(self, message: str | None):
+        """Show why the session wasn't logged, with Try again, or hide both."""
+        self.save_error.setText(message or "")
+        self.save_error.setVisible(message is not None)
+        self.retry.setVisible(message is not None)

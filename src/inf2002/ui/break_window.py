@@ -29,6 +29,12 @@ class BreakWindow(CornerWindow):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
+    def set_timer_only(self, timer_only: bool):
+        """Show or hide the stopping-point option, for example when activity
+        detection stops working mid-session (error case E4)."""
+        self.suggestion.set_timer_only(timer_only)
+        self.refit(self.suggestion)
+
     def show_state(self, state: State, remaining: float):
         """Show the page for `state`, which times out in `remaining` seconds, or hide
         the window when there is none."""

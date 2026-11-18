@@ -31,7 +31,6 @@ class SessionPage(QWidget):
 
     def __init__(self, timer_only: bool):
         super().__init__()
-        self.timer_only = timer_only
         self.banner = label(strings.SESSION_STARTED, "banner")
         # Margins, not stylesheet padding, so Qt counts them when wrapping the text.
         self.banner.setContentsMargins(8, 6, 8, 6)
@@ -39,11 +38,14 @@ class SessionPage(QWidget):
         policy = self.banner.sizePolicy()
         policy.setRetainSizeWhenHidden(True)
         self.banner.setSizePolicy(policy)
+        self.banner_timer = QTimer(self, singleShot=True, interval=10_000)
+        self.banner_timer.timeout.connect(self.banner.hide)
 
         self.timer = centred("", "timer")
         self.status = QLabel(objectName="status")
         self.status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.activity = centred(strings.TIMER_ONLY if timer_only else "", "activity")
+        self.activity = centred("", "activity")
+        self.set_timer_only(timer_only)
 
         buttons = QHBoxLayout()
         buttons.addWidget(button(strings.RETURN_TO_WORK, self.return_clicked))
@@ -60,10 +62,17 @@ class SessionPage(QWidget):
         layout.addStretch()
         layout.addLayout(buttons)
 
-    def show_banner(self):
-        """Show the "Session started" confirmation for 10 seconds."""
+    def show_banner(self, text: str = strings.SESSION_STARTED):
+        """Show a message, by default the "Session started" confirmation, for 10
+        seconds."""
+        self.banner.setText(text)
         self.banner.show()
-        QTimer.singleShot(10_000, self.banner.hide)
+        self.banner_timer.start()  # restarts the 10 seconds for a newer message
+
+    def set_timer_only(self, timer_only: bool):
+        """Switch between showing the last input and the timer-only notice."""
+        self.timer_only = timer_only
+        self.activity.setText(strings.TIMER_ONLY if timer_only else "")
 
     def refresh(self, study_time: float, state: State, idle: float):
         self.timer.setText(clock(study_time))

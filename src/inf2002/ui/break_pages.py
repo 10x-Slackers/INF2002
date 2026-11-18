@@ -25,12 +25,16 @@ class SuggestionPage(QWidget):
             strings.REMIND_IN.format(wait=wait), self.postpone_timed
         )
         layout.addWidget(self.postpone_button)
-        # Stopping points need activity detection, so this option needs it too.
-        if not timer_only:
-            layout.addWidget(
-                button(strings.REMIND_AT_STOPPING_POINT, self.postpone_stopping_point)
-            )
+        self.stopping_point_button = button(
+            strings.REMIND_AT_STOPPING_POINT, self.postpone_stopping_point
+        )
+        layout.addWidget(self.stopping_point_button)
         layout.addWidget(button(strings.SKIP_BREAK, self.skip))
+        self.set_timer_only(timer_only)
+
+    def set_timer_only(self, timer_only: bool):
+        """Stopping points need activity detection, so this option needs it too."""
+        self.stopping_point_button.setVisible(not timer_only)
 
     def set_postpone(self, seconds: float):
         """Keep the suggested action label consistent with the saved duration."""
