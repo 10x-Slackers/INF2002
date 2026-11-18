@@ -30,6 +30,13 @@ them stops the session or loses data. The code marks each recovery with its numb
   interval.
 - **E5 and modes.** Demo and normal mode share one log, so only one copy runs at a
   time, whatever its mode.
+- **On macOS.** E7 also covers quitting with Cmd-Q or the Dock's Quit, even while the
+  assistant is hidden in the menu bar: the app asks first, as when closing the window.
+  For E3, the app opts out of App Nap during a session, which would otherwise slow
+  the one-second check while the assistant is hidden and make it look like sleep. For
+  E5, opening the app again from the Finder or the Dock brings the running copy
+  forward; the E5 message says "click its menu bar icon" instead of "right-click its
+  tray icon".
 
 ## How it was tested
 

@@ -1,6 +1,14 @@
 """All user-facing text, in one place. Templates are filled in with `str.format`."""
 
+from inf2002.macos import MAC
+
 APP_NAME = "Study Assistant"
+# Where the tray icon is, and how to reach its Quit: the macOS menu bar icon shows
+# its menu on any click.
+if MAC:
+    TRAY_ICON, OPEN_TRAY_MENU = "menu bar icon", "click"
+else:
+    TRAY_ICON, OPEN_TRAY_MENU = "tray icon", "right-click"
 
 # Start page
 SELECT_INTERVAL = "Select eye-rest interval"
@@ -138,7 +146,7 @@ PREFERENCES_NOT_SAVED = (  # E6
 )
 ALREADY_RUNNING = (  # E5, when the running copy is in the other mode
     "Study Assistant is already running in {mode}. To use {other} instead, first "
-    "quit the running assistant: right-click its tray icon and choose Quit."
+    f"quit the running assistant: {OPEN_TRAY_MENU} its {TRAY_ICON} and choose Quit."
 )
 ALREADY_RUNNING_NOT_RESPONDING = (  # E5, when the running copy doesn't reply
     "Study Assistant is already running but isn't responding. Wait a moment and "
@@ -163,7 +171,7 @@ FINISH = "Finish"
 # Tray and closing
 TRAY_OPEN = "Open"
 TRAY_QUIT = "Quit"
-TRAY_HINT = "Your session is still running. Reopen the assistant from its tray icon."
+TRAY_HINT = f"Your session is still running. Reopen the assistant from its {TRAY_ICON}."
 CONFIRM_END = "End the current session?"
 
 

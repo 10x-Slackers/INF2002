@@ -1,5 +1,7 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QGuiApplication
 
+from inf2002 import macos
 from inf2002.preferences import Preferences
 from inf2002.session import State
 from inf2002.ui.break_pages import CompletePage, CountdownPage, SuggestionPage
@@ -17,7 +19,12 @@ class BreakWindow(CornerWindow):
     2.1.1 Keyboard). The suggestion and completion sit in the corner; the
     countdown sits in the middle of the screen, to draw the eyes away from the
     user's work.
+
+    On macOS it is a non-activating panel that shows while the assistant isn't the
+    active app; Qt alone would hide it whenever another app is in front.
     """
+
+    shown = Signal()  # the window appeared
 
     def __init__(self, prefs: Preferences, timer_only: bool):
         self.prefs = prefs
@@ -31,6 +38,12 @@ class BreakWindow(CornerWindow):
             | Qt.WindowType.WindowDoesNotAcceptFocus
         )
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        if macos.MAC:
+            # The attribute applies when the native window is made, by winId().
+            self.setAttribute(Qt.WidgetAttribute.WA_MacAlwaysShowToolWindow)
+            # winId() is an NSView only on the Cocoa platform, not, say, offscreen.
+            if QGuiApplication.platformName() == "cocoa":
+                macos.make_non_activating(int(self.winId()))
 
     def set_timer_only(self, timer_only: bool):
         """Show or hide the stopping-point option, for example when activity
@@ -51,13 +64,21 @@ class BreakWindow(CornerWindow):
             return
         if page is not self.suggestion:
             page.set_remaining(remaining)
+        appearing = not self.isVisible()
+        if page is not self.page or appearing:
+            # "Return to work" hides the whole app on macOS, as Cmd+H does, so show
+            # it again for a new page, without taking the keyboard from the user's
+            # app. Qt still counts a window hidden with its app as visible.
+            macos.unhide_without_activation()
         if page is not self.page:
             if page is self.countdown:
                 self.show_page(page, COUNTDOWN_WIDTH, centre=True)
                 self.countdown.ring.drain(remaining, self.prefs.break_duration)
             else:
                 self.show_page(page)
-        self.show()
+        if appearing:
+            self.show()
+            self.shown.emit()
 
     def hideEvent(self, event):
         self.placed = False  # the next suggestion opens in the corner again

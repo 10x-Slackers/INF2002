@@ -3,10 +3,10 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QStandardPaths, QTimer
+from PySide6.QtCore import QEvent, QStandardPaths, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox, QSystemTrayIcon
 
-from inf2002 import activity
+from inf2002 import activity, macos
 from inf2002.detector import Detector
 from inf2002.preference_store import load_preferences, save_preferences
 from inf2002.preferences import DEMO, Preferences
@@ -120,6 +120,19 @@ class MainWindow(CornerWindow):
             self.tray.open_clicked.connect(self.reopen)
             self.tray.quit_clicked.connect(self.quit)
 
+        self.quit_confirmed, self.question = False, None
+        self.nap_token = None  # macOS: held during a session, see `start`
+        if macos.MAC:
+            self.break_window.shown.connect(self.raise_question)
+            app = QApplication.instance()
+            # Cmd+Q and the Dock's Quit ask the same questions as closing this
+            # window first (see `eventFilter`). Only macOS has quit routes that skip
+            # this window; on Windows the tray's Quit closes it directly.
+            app.installEventFilter(self)
+            # Clicking the Dock icon, or opening the app again from the Finder,
+            # activates this copy rather than starting another (error case E5).
+            app.applicationStateChanged.connect(self.on_application_state)
+
     # Reminder preferences (available from start page, not during a session)
 
     def show_preferences(self):
@@ -158,6 +171,10 @@ class MainWindow(CornerWindow):
         # E3: a gap as long as stepping away, with no ticks, means the PC slept.
         self.sleep_watch = SleepWatch(prefs.inactivity, time.time())
         self.session.start(self.last_tick, interval)
+        if self.nap_token is None:
+            # macOS: App Nap would slow the ticker while the assistant is hidden, so
+            # reminders came late and a slow tick could look like sleep (E3).
+            self.nap_token = macos.keep_awake(strings.APP_NAME + " session")
         self.session_page.show_banner()
         self.refresh()  # before showing the page, so it is measured with its content
         self.show_page(self.session_page)
@@ -262,6 +279,8 @@ class MainWindow(CornerWindow):
     def end(self):
         """End the session, log it and show the summary."""
         self.ticker.stop()
+        macos.allow_nap(self.nap_token)
+        self.nap_token = None
         now = time.monotonic()
         self.resume_if_slept(now)  # so a sleep just before isn't study time
         self.session.end(now)
@@ -319,26 +338,77 @@ class MainWindow(CornerWindow):
             self.tray.show_hint_once()
         else:
             self.showMinimized()
+        # Unlike Windows, macOS leaves the assistant as the active app with no
+        # window; hiding the app gives the keyboard back to the user's app. A
+        # reminder that is showing stays.
+        macos.hide_app()
+        if self.break_window.isVisible():
+            macos.unhide_without_activation()
 
     def reopen(self):
         # Only un-minimise when needed: showNormal() on a visible window can make X11
         # put back its previous size, undoing a page change made just before.
+        self.quit_confirmed = False  # a close that didn't quit doesn't count
         if self.isMinimized():
             self.showNormal()
         self.show()
         self.raise_()
+        macos.activate_app()
         self.activateWindow()
+
+    def on_application_state(self, state: Qt.ApplicationState):
+        """macOS: the assistant became the active app, for example from the Dock
+        icon, so show its window if it was hidden in the menu bar."""
+        if state == Qt.ApplicationState.ApplicationActive and not self.isVisible():
+            self.reopen()
 
     # Closing
 
     def quit(self):
-        if self.close():
+        if self.question is None and self.close():
             QApplication.quit()
+
+    def raise_question(self):
+        """Keep an open quit question above a reminder that appears meanwhile: both
+        stay on top in the same corner."""
+        if self.question:
+            self.question.raise_()
+
+    def eventFilter(self, watched, event) -> bool:
+        """macOS: before the app quits by any route, close this window, with its questions
+        about a running session or unsaved results, even if it is hidden. Qt only
+        closes visible windows, so Cmd+Q would otherwise lose a running session."""
+        if event.type() != QEvent.Type.Quit or self.quit_confirmed:
+            return False
+        if self.question is not None or not self.close():
+            event.ignore()
+            return True
+        return False
+
+    def ask(self, box: QMessageBox):
+        """Show a question about quitting and wait for the answer.
+
+        While it is open, other requests to quit are refused: Qt's close() reports
+        success for a window that is already closing, so a second Cmd+Q or tray Quit
+        would otherwise quit without waiting for the answer."""
+        if macos.MAC and (not self.isVisible() or self.isMinimized()):
+            # Behind the user's app, or hidden with the app, the box would go unseen.
+            self.reopen()
+        if macos.MAC:
+            # Above the break window, which stays on top in the same corner.
+            box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+        self.question = box
+        try:
+            box.exec()
+        finally:
+            self.question = None
 
     def closeEvent(self, event):
         if self.session.state in (State.IDLE, State.ENDED):
             if self.unsaved and not self.confirm_quit_unsaved():
                 event.ignore()
+                return
+            self.quit_confirmed = True
             return
         box = QMessageBox(
             QMessageBox.Icon.Question,
@@ -348,7 +418,7 @@ class MainWindow(CornerWindow):
         )
         end = box.addButton(strings.END_SESSION, QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
-        box.exec()
+        self.ask(box)
         # Either way the app keeps running: Cancel continues the session, and End
         # Session shows its summary.
         event.ignore()
@@ -376,7 +446,7 @@ class MainWindow(CornerWindow):
                 strings.QUIT_ANYWAY, QMessageBox.ButtonRole.DestructiveRole
             )
             box.addButton(QMessageBox.StandardButton.Cancel)
-            box.exec()
+            self.ask(box)
             if box.clickedButton() is quit_:
                 return True
             if box.clickedButton() is not retry:

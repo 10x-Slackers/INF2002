@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
+from inf2002 import macos
 from inf2002.ui import strings
 from inf2002.ui.style import app_icon, stylesheet
 
@@ -11,8 +12,9 @@ class CornerWindow(QWidget):
     """A fixed-width window that shows one page at a time.
 
     Each page gets its own height, as if it were a separate window, and the window
-    moves when the page changes: to the bottom-right corner, or to the middle of the
-    screen for pages that should draw the eyes away from the user's work.
+    moves when the page changes: to the corner near the tray icon (bottom right; top
+    right on macOS, below the menu bar), or to the middle of the screen for pages
+    that should draw the eyes away from the user's work.
     """
 
     def __init__(self, pages: list[QWidget]):
@@ -56,15 +58,18 @@ class CornerWindow(QWidget):
             self.place()
 
     def place(self):
-        """Move the window to the middle of the screen, or to the bottom-right corner
-        above the taskbar."""
+        """Move the window to the middle of the screen, or to the corner: bottom right
+        above the taskbar, or top right below the macOS menu bar."""
         frame, area = self.frameGeometry(), self.screen().availableGeometry()
         if self.centre:
             frame.moveCenter(area.center())
             self.move(frame.topLeft())
             return
         title_bar = frame.height() - self.height()
-        self.move(
-            area.right() - frame.width() - MARGIN,
-            area.bottom() - self.height() - title_bar - MARGIN,
-        )
+        # Windows' tray is at the bottom right, and the macOS menu bar, where
+        # notifications also appear, is at the top: the corner nearest the icon.
+        if macos.MAC:
+            top = area.top() + MARGIN
+        else:
+            top = area.bottom() - self.height() - title_bar - MARGIN
+        self.move(area.right() - frame.width() - MARGIN, top)

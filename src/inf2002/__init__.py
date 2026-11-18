@@ -2,6 +2,7 @@ import argparse
 import os
 import sys
 
+from inf2002 import macos
 from inf2002.preferences import DEMO, Preferences
 
 
@@ -25,10 +26,13 @@ def main() -> None:
 
     from inf2002.ui import MainWindow, strings
     from inf2002.ui.single_instance import SingleInstance
+    from inf2002.ui.style import app_icon
 
     app = QApplication(sys.argv)
     app.setApplicationName(strings.APP_NAME)  # names the app data folder
     app.setStyle("Fusion")
+    if macos.MAC:
+        app.setWindowIcon(app_icon())  # the Dock icon
 
     # If the assistant is already running, bring it forward instead (error case E5).
     mode = "demo" if args.demo else "normal"

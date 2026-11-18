@@ -4,15 +4,18 @@ from functools import partial
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
+from inf2002 import macos
 from inf2002.ui import strings
 
 
 class Tray(QSystemTrayIcon):
     """Tray icon: a click reopens the assistant, a right-click shows Open and Quit.
+    On macOS it is a menu bar icon, and any click shows the menu.
 
     While a break is suggested, the menu also has the suggestion's options. The tray
     menu can be reached with the keyboard (on Windows: Win+B, the arrow keys, then
-    the menu key), so the suggestion can be answered without a mouse (issue #35).
+    the menu key; on macOS: Control-F8, then Down Arrow to open the menu, the arrow
+    keys and Return), so the suggestion can be answered without a mouse (issue #35).
     """
 
     open_clicked = Signal()
@@ -43,6 +46,10 @@ class Tray(QSystemTrayIcon):
         self.menu.addAction(strings.TRAY_QUIT, self.quit_clicked.emit)
 
     def on_activated(self, reason: QSystemTrayIcon.ActivationReason):
+        # On macOS every click opens the menu, which has Open, and still reports a
+        # Trigger.
+        if macos.MAC:
+            return
         # Right-clicks (Context) open the menu instead.
         if reason in (
             QSystemTrayIcon.ActivationReason.Trigger,
@@ -51,8 +58,10 @@ class Tray(QSystemTrayIcon):
             self.open_clicked.emit()
 
     def show_hint_once(self):
-        """Windows 11 hides new tray icons behind the ^ arrow, so point it out once."""
-        if not self.hint_shown:
+        """Windows 11 hides new tray icons behind the ^ arrow, so point it out once.
+        The macOS menu bar shows its icons, and a notification there would first
+        ask for permission, covering the corner where reminders appear."""
+        if not self.hint_shown and not macos.MAC:
             self.notify(strings.TRAY_HINT)
             self.hint_shown = True
 
