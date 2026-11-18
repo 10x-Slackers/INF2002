@@ -95,7 +95,7 @@ class MainWindow(CornerWindow):
             signal.connect(partial(self.act, action))
         complete.end_clicked.connect(self.end_from_break)
 
-        self.tray = None
+        self.tray, self.tray_labels = None, []
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = Tray(self)
             self.tray.open_clicked.connect(self.reopen)
@@ -194,6 +194,7 @@ class MainWindow(CornerWindow):
         self.session.timer_only = timer_only
         self.session_page.set_timer_only(timer_only)
         self.break_window.set_timer_only(timer_only)
+        self.update_tray_menu()  # the stopping-point option may change
         self.refit(self.session_page)
 
     def notify(self, message: str):
@@ -219,6 +220,20 @@ class MainWindow(CornerWindow):
         study_time = summarize(log).study_time
         self.session_page.refresh(study_time, self.session.state, self.idle)
         self.break_window.show_state(self.session.state, self.session.remaining(now))
+        self.update_tray_menu()
+
+    def update_tray_menu(self):
+        """Put the suggestion's options in the tray menu while it shows (#35). The
+        menu is only rebuilt when the options change, so it doesn't close under the
+        user's pointer each second."""
+        if self.tray is None:
+            return
+        suggesting = self.session.state is State.SUGGESTING
+        options = self.break_window.suggestion.options() if suggesting else []
+        labels = [text for text, _ in options]
+        if labels != self.tray_labels:
+            self.tray_labels = labels
+            self.tray.set_suggestion(options)
 
     def end_from_break(self):
         # Bring the assistant back, where the session summary will appear.

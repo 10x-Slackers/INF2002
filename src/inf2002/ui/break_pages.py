@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from PySide6.QtCore import QRectF, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QVBoxLayout, QWidget
@@ -20,21 +22,31 @@ class SuggestionPage(QWidget):
         wait = strings.duration(prefs.postpone)
         layout = QVBoxLayout(self, spacing=6)
         layout.addWidget(label(strings.SUGGESTION_TITLE, "title"))
-        layout.addWidget(button(strings.TAKE_BREAK, self.take_break, "primary"))
         self.postpone_button = button(
             strings.REMIND_IN.format(wait=wait), self.postpone_timed
         )
-        layout.addWidget(self.postpone_button)
         self.stopping_point_button = button(
             strings.REMIND_AT_STOPPING_POINT, self.postpone_stopping_point
         )
-        layout.addWidget(self.stopping_point_button)
-        layout.addWidget(button(strings.SKIP_BREAK, self.skip))
+        self.buttons = [
+            button(strings.TAKE_BREAK, self.take_break, "primary"),
+            self.postpone_button,
+            self.stopping_point_button,
+            button(strings.SKIP_BREAK, self.skip),
+        ]
+        for option in self.buttons:
+            layout.addWidget(option)
         self.set_timer_only(timer_only)
 
     def set_timer_only(self, timer_only: bool):
         """Stopping points need activity detection, so this option needs it too."""
         self.stopping_point_button.setVisible(not timer_only)
+
+    def options(self) -> list[tuple[str, Callable[[], None]]]:
+        """The options as (label, action) pairs, for the tray menu. Each action
+        clicks its button; hidden ones (`isHidden`, as the page may not show) are
+        left out."""
+        return [(b.text(), b.click) for b in self.buttons if not b.isHidden()]
 
     def set_postpone(self, seconds: float):
         """Keep the suggested action label consistent with the saved duration."""

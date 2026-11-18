@@ -33,6 +33,8 @@ The app takes a second or two to start, because it unpacks itself to a temporary
    - **Remind me in 10 minutes** waits 10 minutes, then reminds you at your next pause.
    - **Remind me at next stopping point** reminds you at your next pause after you get back to work.
    - **Skip this break** starts the interval again.
+
+   Without a mouse: the same options are in the tray icon's menu while the suggestion shows (on Windows, press Win+B, use the arrow keys to reach the icon, then press the menu key).
 5. **End the session** with **End Session**, from the assistant or from "Break completed!". A summary shows your study time and how many breaks you took, skipped and postponed. Closing the window during a session asks before ending it.
 
 ## Demo mode

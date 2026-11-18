@@ -11,9 +11,12 @@ COUNTDOWN_WIDTH = 420  # roomier than the corner pages
 class BreakWindow(CornerWindow):
     """The break suggestion, countdown and completion, in one small window.
 
-    It stays on top and never takes keyboard focus from the user's work. The
-    suggestion and completion sit in the corner; the countdown sits in the middle of
-    the screen, to draw the eyes away from the user's work.
+    It stays on top and never takes keyboard focus from the user's work, not even
+    when clicked, so typing carries on in the same app afterwards. For keyboard
+    users, the suggestion's options are in the tray menu instead (issue #35, WCAG
+    2.1.1 Keyboard). The suggestion and completion sit in the corner; the
+    countdown sits in the middle of the screen, to draw the eyes away from the
+    user's work.
     """
 
     def __init__(self, prefs: Preferences, timer_only: bool):

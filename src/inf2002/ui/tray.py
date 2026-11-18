@@ -1,11 +1,19 @@
-from PySide6.QtCore import Signal
+from collections.abc import Callable
+from functools import partial
+
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from inf2002.ui import strings
 
 
 class Tray(QSystemTrayIcon):
-    """Tray icon: a click reopens the assistant, a right-click shows Open and Quit."""
+    """Tray icon: a click reopens the assistant, a right-click shows Open and Quit.
+
+    While a break is suggested, the menu also has the suggestion's options. The tray
+    menu can be reached with the keyboard (on Windows: Win+B, the arrow keys, then
+    the menu key), so the suggestion can be answered without a mouse (issue #35).
+    """
 
     open_clicked = Signal()
     quit_clicked = Signal()
@@ -13,12 +21,26 @@ class Tray(QSystemTrayIcon):
     def __init__(self, parent):
         super().__init__(parent.windowIcon(), parent, toolTip=strings.APP_NAME)
         self.menu = QMenu()
-        self.menu.addAction(strings.TRAY_OPEN, self.open_clicked.emit)
-        self.menu.addAction(strings.TRAY_QUIT, self.quit_clicked.emit)
+        self.set_suggestion([])
         self.setContextMenu(self.menu)
         self.activated.connect(self.on_activated)
         self.hint_shown = False
         self.show()
+
+    def set_suggestion(self, options: list[tuple[str, Callable[[], None]]]):
+        """Show `options`, as (label, action) pairs, above Open and Quit; an empty
+        list removes them."""
+        # Close the menu if it is open, so its items don't move under the pointer.
+        self.menu.close()
+        self.menu.clear()
+        for text, action in options:
+            # Run after the menu has handled the click: the action changes the
+            # session, which rebuilds this menu and deletes the clicked item.
+            self.menu.addAction(text, partial(QTimer.singleShot, 0, action))
+        if options:
+            self.menu.addSeparator()
+        self.menu.addAction(strings.TRAY_OPEN, self.open_clicked.emit)
+        self.menu.addAction(strings.TRAY_QUIT, self.quit_clicked.emit)
 
     def on_activated(self, reason: QSystemTrayIcon.ActivationReason):
         # Right-clicks (Context) open the menu instead.
