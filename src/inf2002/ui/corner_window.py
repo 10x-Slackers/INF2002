@@ -1,7 +1,7 @@
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from inf2002.ui import strings
-from inf2002.ui.style import STYLE, app_icon
+from inf2002.ui.style import app_icon, stylesheet
 
 WIDTH = 300
 MARGIN = 16  # gap to the screen edge
@@ -17,7 +17,8 @@ class CornerWindow(QWidget):
 
     def __init__(self, pages: list[QWidget]):
         super().__init__(windowTitle=strings.APP_NAME, windowIcon=app_icon())
-        self.setStyleSheet(STYLE)
+        self.setStyleSheet(stylesheet())
+        QApplication.instance().paletteChanged.connect(self.follow_theme)
         # A plain layout (unlike QStackedLayout) ignores hidden pages, so the window
         # can take the visible page's height.
         layout = QVBoxLayout(self)
@@ -27,6 +28,13 @@ class CornerWindow(QWidget):
         self.pages = pages
         self.placed = False
         self.show_page(pages[0])
+
+    def follow_theme(self):
+        """Pick the hint grey again when the theme changes, e.g. Windows light to
+        dark, so secondary text keeps its contrast."""
+        sheet = stylesheet()
+        if sheet != self.styleSheet():
+            self.setStyleSheet(sheet)
 
     def show_page(self, page: QWidget, width: int = WIDTH, centre: bool = False):
         self.page, self.page_width, self.centre = page, width, centre

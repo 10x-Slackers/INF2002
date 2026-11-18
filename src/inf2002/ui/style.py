@@ -1,8 +1,42 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import QLabel, QPushButton
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 
 GREEN = "#2e7d32"
+
+# Grey for secondary text (hints, "Last input", the timer-only notice). Both keep
+# WCAG 2.2 SC 1.4.3 (level AA, at least 4.5:1) on light and dark window colours.
+HINT_ON_LIGHT = "#595959"
+HINT_ON_DARK = "#b3b3b3"
+
+
+def luminance(colour: str) -> float:
+    """WCAG relative luminance of a colour such as "#808080"."""
+    channels = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = [
+        c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels
+    ]
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(foreground: str, background: str) -> float:
+    """WCAG contrast ratio, (L1 + 0.05) / (L2 + 0.05), from 1 to 21."""
+    lighter, darker = sorted(
+        (luminance(foreground), luminance(background)), reverse=True
+    )
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def hint_colour(window: str) -> str:
+    """The secondary-text grey with the better contrast on a window colour."""
+    return max((HINT_ON_LIGHT, HINT_ON_DARK), key=lambda grey: contrast(grey, window))
+
+
+def stylesheet() -> str:
+    """STYLE plus the hint grey that suits the current theme's window colour."""
+    window = QApplication.palette().window().color().name()
+    return STYLE + f"#hint, #activity {{ color: {hint_colour(window)}; }}\n"
+
 
 STYLE = f"""
 QWidget {{ font-size: 14px; }}
@@ -14,7 +48,6 @@ QFrame#card {{ border: 1px solid #d0d0d0; border-radius: 10px; }}
 #divider {{ background: #d0d0d0; }}
 #breakTitle {{ font-size: 26px; font-weight: 600; }}
 #breakText {{ font-size: 17px; }}
-#hint, #activity {{ color: #808080; }}
 #status {{ border-radius: 13px; padding: 4px 14px; font-weight: 600; }}
 #banner {{ background: #e8f4ea; color: #1b3d1f; border-radius: 8px; }}
 #error {{ background: #fdecea; color: #611a15; border-radius: 8px; }}
