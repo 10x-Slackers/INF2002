@@ -10,8 +10,10 @@ class GuidePage(QWidget):
 
     done = Signal()
 
-    def __init__(self):
+    def __init__(self, steps: tuple[tuple[str, str], ...] = strings.GUIDE_STEPS):
+        """`steps`: (title, text) pairs; fixed-timer mode passes its own."""
         super().__init__()
+        self.steps = steps
         self.counter, self.title, self.text = (
             label("", "hint"),
             label("", "title"),
@@ -36,8 +38,8 @@ class GuidePage(QWidget):
 
     def show_step(self, step: int):
         self.step = step
-        last = len(strings.GUIDE_STEPS) - 1
-        title, text = strings.GUIDE_STEPS[step]
+        last = len(self.steps) - 1
+        title, text = self.steps[step]
         self.counter.setText(strings.GUIDE_STEP.format(n=step + 1, total=last + 1))
         self.title.setText(title)
         self.text.setText(text)
@@ -45,7 +47,7 @@ class GuidePage(QWidget):
         self.next.setText(strings.GET_STARTED if step == last else strings.NEXT)
 
     def next_clicked(self):
-        if self.step == len(strings.GUIDE_STEPS) - 1:
+        if self.step == len(self.steps) - 1:
             self.done.emit()
         else:
             self.show_step(self.step + 1)

@@ -51,6 +51,28 @@ GUIDE_STEPS = (
         ),
     ),
 )
+# Fixed-timer mode, the control condition of the Studio 6 experiment (issue #36):
+# accurate for reminders that come exactly when the interval ends, and worded as
+# neutrally as the normal text, so the condition doesn't look broken or worse.
+START_HINT_FIXED = "Reminders appear when your eye-rest interval ends."
+GUIDE_STEPS_FIXED = (
+    GUIDE_STEPS[0],
+    (
+        "Reminders come on time",
+        (
+            "When your interval is up, the assistant suggests an eye break. If you "
+            "step away, the reminder is waiting when you come back."
+        ),
+    ),
+    (
+        "Choose what to do",
+        (
+            "Take a break now starts a short guided break. Remind me later puts it off "
+            "for a few minutes. Skip this break starts the interval again."
+        ),
+    ),
+    GUIDE_STEPS[3],
+)
 GUIDE_STEP = "{n} of {total}"
 BACK = "Back"
 NEXT = "Next"
@@ -65,6 +87,7 @@ STUDY_TIME = "Study time"
 STATUS_ACTIVE = "Session active"
 STATUS_WAITING = "Waiting for a pause"
 STATUS_POSTPONED = "Reminder postponed"
+STATUS_SUGGESTED = "Break suggested"  # timer-only, instead of STATUS_WAITING
 TIMER_ONLY = (
     "Activity detection is unavailable, so reminders will appear when your "
     "interval ends."
@@ -123,6 +146,7 @@ ALREADY_RUNNING_NOT_RESPONDING = (  # E5, when the running copy doesn't reply
     "the assistant again."
 )
 DEMO_MODE = "demo mode"
+FIXED_MODE = "fixed-timer mode"
 NORMAL_MODE = "normal mode"
 
 # Summary page: metric names, in display order

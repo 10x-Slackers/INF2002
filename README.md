@@ -11,12 +11,13 @@ INF2002 Human Computer Interaction, Team 36.
 
 ## Download
 
-**[Download the latest release](https://github.com/inf2002/inf2002-team36-2026/releases/latest)**: no build or install needed. It has two portable apps for Windows 10 and 11:
+**[Download the latest release](https://github.com/inf2002/inf2002-team36-2026/releases/latest)**: no build or install needed. It has three portable apps for Windows 10 and 11:
 
 | File | Use it for |
 | --- | --- |
 | `StudyAssistant.exe` | Real study sessions, with intervals in minutes |
 | `StudyAssistant-Demo.exe` | Demos and the user experiment: [demo mode](#demo-mode), with seconds instead of minutes |
+| `StudyAssistant-Demo-Fixed.exe` | The user experiment's control condition: demo mode, but reminders appear exactly when the interval ends instead of waiting for a pause |
 
 1. Download an exe, put it anywhere, for example the Desktop, and double-click it.
 2. The first time, Windows may show "Windows protected your PC", because the app isn't code-signed. Click **More info**, then **Run anyway**.
@@ -50,6 +51,10 @@ The app takes a second or two to start, because it unpacks itself to a temporary
 | "Remind me in…" | 10 minutes | 10 seconds |
 | "Break completed!" continues by itself after | 30 seconds | 10 seconds |
 
+### User experiment
+
+The Studio 6 experiment compares the two kinds of reminder timing: `StudyAssistant-Demo.exe` (waits for a pause) and `StudyAssistant-Demo-Fixed.exe` (on time). Only one assistant runs at a time, so quit one from its tray icon before starting the other. The fixed-timer condition keeps its own log, `sessions-fixed.csv` (same columns), and shows its own first-use guide. Both conditions share the demo reminder preferences, so they run with the same interval and postpone time. After each participant, quit the assistant, copy both CSV files, then delete the folder as below. From source, `uv run inf2002 --demo --fixed-timer` gives the fixed-timer condition.
+
 ## Session log
 
 Every finished session adds one row to a CSV file, which opens in Excel or any spreadsheet:
@@ -62,7 +67,7 @@ Every finished session adds one row to a CSV file, which opens in Excel or any s
 
 Columns: `started`, `interval_minutes`, `study_minutes`, `breaks_taken`, `breaks_skipped`, `reminders_postponed`, `opportunities_detected`.
 
-For the user experiment, copy the file after each participant, quit the assistant (right-click its tray icon, then **Quit**), then delete the `Study Assistant` folder. That gives the next participant an empty log and shows them the first-use guide again.
+For the user experiment, after each participant: end any running session, quit the assistant (right-click its tray icon, then **Quit**), copy `sessions.csv` and `sessions-fixed.csv`, then delete the `Study Assistant` folder. That gives the next participant an empty log and shows them the first-use guide again.
 
 ## If something goes wrong
 
@@ -113,7 +118,7 @@ On Windows, run this from the repository folder. It installs uv first if needed,
 powershell -ExecutionPolicy ByPass -File .\build.ps1
 ```
 
-It creates both exes in `dist\` (about 45 MB each) in about a minute.
+It creates all three exes in `dist\` (about 45 MB each) in about a minute.
 
 ### Checks
 

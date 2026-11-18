@@ -40,9 +40,20 @@ class MainWindow(CornerWindow):
     each recovery is marked with its case number below.
     """
 
-    def __init__(self, prefs: Preferences, data_dir: Path | None = None):
+    def __init__(
+        self,
+        prefs: Preferences,
+        data_dir: Path | None = None,
+        fixed_timer: bool = False,
+    ):
         """`data_dir` holds the settings and session log; tests pass a temporary
-        folder instead of the user's app data folder."""
+        folder instead of the user's app data folder.
+
+        `fixed_timer`: the control condition of the Studio 6 experiment (issue #36).
+        Reminders appear exactly when the interval ends, as in timer-only mode, but
+        on purpose, so the app says so neutrally instead of reporting an error.
+        """
+        self.fixed_timer = fixed_timer
         # Settings are stored locally and independently for normal and demo mode.
         self.defaults = prefs
         self.demo_mode = prefs == DEMO
@@ -53,16 +64,20 @@ class MainWindow(CornerWindow):
         self.settings_path = self.data_dir / "reminder-preferences.json"
         prefs = load_preferences(self.settings_path, prefs, self.demo_mode)
         # E1: without a working activity backend, sessions run timer-only.
-        self.monitor = activity.backend()
+        self.monitor = None if fixed_timer else activity.backend()
         self.idle = 0.0
         # E2: finished sessions not yet in the CSV log, oldest first.
         self.unsaved: list[Row] = []
         self.session = Session(prefs, timer_only=self.monitor is None)
 
-        self.start_page = StartPage(prefs)
-        self.session_page = SessionPage(self.session.timer_only)
+        self.start_page = StartPage(
+            prefs, strings.START_HINT_FIXED if fixed_timer else strings.START_HINT
+        )
+        self.session_page = SessionPage(self.session.timer_only, fixed_timer)
         self.summary_page = SummaryPage()
-        self.guide_page = GuidePage()
+        self.guide_page = GuidePage(
+            strings.GUIDE_STEPS_FIXED if fixed_timer else strings.GUIDE_STEPS
+        )
         super().__init__(
             [self.start_page, self.session_page, self.summary_page, self.guide_page]
         )
@@ -78,8 +93,12 @@ class MainWindow(CornerWindow):
         self.guide_page.done.connect(self.guide_done)
 
         # The session log and the "guide seen" marker live in the app data folder.
-        self.csv_path = self.data_dir / "sessions.csv"
-        if not (self.data_dir / "guide-seen").exists():
+        # Fixed-timer mode keeps its own log and guide marker, so each experiment
+        # condition shows its own guide and its sessions can't be mixed up.
+        suffix = "-fixed" if fixed_timer else ""
+        self.csv_path = self.data_dir / f"sessions{suffix}.csv"
+        self.guide_marker = self.data_dir / f"guide-seen{suffix}"
+        if not self.guide_marker.exists():
             self.show_guide()
 
         # A separate top-level window, so it shows while this one is hidden.
@@ -128,7 +147,7 @@ class MainWindow(CornerWindow):
 
     def start(self, interval: float):
         # E1/E4: if detection was unavailable, it may work now, so try it again.
-        if self.monitor is None:
+        if self.monitor is None and not self.fixed_timer:
             self.monitor = activity.backend()
             self.set_timer_only(self.monitor is None)
         prefs = self.session.prefs
@@ -283,7 +302,7 @@ class MainWindow(CornerWindow):
         self.show_page(self.start_page)
         try:
             self.data_dir.mkdir(parents=True, exist_ok=True)
-            (self.data_dir / "guide-seen").touch()
+            self.guide_marker.touch()
         except OSError as error:
             # E6: the app still works; the guide just shows again next launch.
             QMessageBox.warning(

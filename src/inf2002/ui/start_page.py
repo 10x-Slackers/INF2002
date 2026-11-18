@@ -13,7 +13,7 @@ class StartPage(QWidget):
     help_clicked = Signal()
     preferences_clicked = Signal()
 
-    def __init__(self, prefs: Preferences):
+    def __init__(self, prefs: Preferences, hint: str = strings.START_HINT):
         super().__init__()
         self.interval = QComboBox()
         for seconds in prefs.intervals:
@@ -29,7 +29,7 @@ class StartPage(QWidget):
         layout.addWidget(label(strings.APP_NAME, "title"))
         layout.addWidget(label(strings.SELECT_INTERVAL))
         layout.addWidget(self.interval)
-        layout.addWidget(label(strings.START_HINT, "hint"))
+        layout.addWidget(label(hint, "hint"))
         buttons = QHBoxLayout()
         buttons.addWidget(button(strings.HELP, self.help_clicked))
         buttons.addWidget(button(strings.PREFERENCES, self.preferences_clicked))

@@ -75,7 +75,10 @@ class Session:
         if self.state is State.ACTIVE and Signal.INACTIVITY in signals:
             self._enter(State.SUGGESTING, now)
         elif ready:
-            self._enter(NEXT[self.state], now)
+            state = NEXT[self.state]
+            if state is State.WAITING_FOR_PAUSE and self.timer_only:
+                state = State.SUGGESTING  # no pause to wait for: remind on time
+            self._enter(state, now)
 
     def take_break(self, now: float):
         self._enter(State.ON_BREAK, now)
