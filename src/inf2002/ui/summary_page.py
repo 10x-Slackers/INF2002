@@ -57,6 +57,9 @@ class SummaryPage(QWidget):
         layout = QVBoxLayout(self, spacing=14)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.addWidget(centred(strings.SUMMARY_TITLE, "breakTitle"))
+        # How many sessions the totals cover, when reopened with Today's summary.
+        self.scope = centred("", "hint")
+        layout.addWidget(self.scope)
         layout.addWidget(card(study[1]))
         layout.addWidget(card(taken[1], skipped[1], postponed[1]))
         layout.addWidget(card(opportunities[1]))
@@ -65,7 +68,11 @@ class SummaryPage(QWidget):
         layout.addWidget(finish, alignment=Qt.AlignmentFlag.AlignCenter)
         self.show_save_error(None)
 
-    def show_summary(self, summary: Summary):
+    def show_summary(self, summary: Summary, caption: str | None = None):
+        """Show `summary`, with `caption` under the title, such as how many
+        sessions today's totals add up; None for the session that just ended."""
+        self.scope.setVisible(caption is not None)
+        self.scope.setText(caption or "")
         numbers = (
             clock(summary.study_time),
             summary.taken,

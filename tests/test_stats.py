@@ -1,10 +1,17 @@
 import csv
-from datetime import datetime
+from datetime import date, datetime
 
 from inf2002.detector import Signal
 from inf2002.preferences import Preferences
 from inf2002.session import Session
-from inf2002.stats import CSV_COLUMNS, append_csv, summarize
+from inf2002.stats import (
+    CSV_COLUMNS,
+    Summary,
+    append_csv,
+    day_total,
+    read_csv,
+    summarize,
+)
 
 # Durations in seconds; the interval is 100 s.
 P = Preferences(short_pause=10, inactivity=60, break_duration=20, postpone=50)
@@ -70,3 +77,28 @@ def test_append_csv(tmp_path):
     assert rows[0] == list(CSV_COLUMNS)
     assert rows[1] == ["2026-11-04 09:30:00", "10", "30", "0", "0", "0", "0"]
     assert len(rows) == 3
+
+
+def test_todays_summary_adds_up_only_todays_sessions(tmp_path):
+    path = tmp_path / "sessions.csv"
+    one = Summary(
+        study_time=750, opportunities=3, taken=1, skipped=1, postponed=1, break_time=20
+    )
+    append_csv(path, datetime(2026, 11, 21, 23, 50), 1800, one)  # yesterday
+    append_csv(path, datetime(2026, 11, 22, 9, 0), 1800, one)
+    with path.open("a", encoding="utf-8") as file:
+        file.write("not a date,30,x,1,1,1,1\n")  # rows mangled by hand are left out
+        file.write("2026-11-22 10:00:00,30,nan,1,1,1,1\n")
+    append_csv(path, datetime(2026, 11, 22, 14, 0), 1800, one)
+
+    total, sessions = day_total(read_csv(path), date(2026, 11, 22))
+    assert sessions == 2
+    # Study time is logged in minutes to one decimal place: 12.5 minutes each.
+    assert (total.study_time, total.taken, total.skipped) == (1500, 2, 2)
+    assert (total.postponed, total.opportunities) == (2, 6)
+    assert day_total(read_csv(tmp_path / "missing.csv"), date(2026, 11, 22))[1] == 0
+
+    # Excel's "CSV UTF-8" starts the file with a byte order mark.
+    excel = tmp_path / "excel.csv"
+    excel.write_bytes(b"\xef\xbb\xbf" + path.read_bytes())
+    assert day_total(read_csv(excel), date(2026, 11, 22))[1] == 2

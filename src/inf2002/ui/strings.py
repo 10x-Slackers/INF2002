@@ -16,6 +16,7 @@ START_HINT = "Reminders wait for a natural pause in your work, not a fixed time.
 START_SESSION = "Start Session"
 HELP = "Help"
 PREFERENCES = "Preferences"
+TODAY_SUMMARY = "Today's summary"
 PREFERENCES_TITLE = "Reminder preferences"
 PREFERENCES_HINT = "Choose when to take eye rests and how long to postpone a reminder."
 DEFAULT_INTERVAL = "Default eye-rest interval"
@@ -170,12 +171,26 @@ METRICS = (
     "Break opportunities",
 )
 FINISH = "Finish"
+# Under the title when the summary is reopened with Today's summary (#41), which
+# adds up every session that started today.
+SESSIONS_TODAY = ("From 1 session today", "From {count} sessions today")
+NO_SESSIONS_TODAY = "No study sessions today yet."
+LOG_NOT_READ = (
+    "The session log couldn't be read, so these totals may be incomplete: {reason}."
+)
+LOG_NOT_CSV = "it isn't a CSV file saved as UTF-8"
 
 # Tray and closing
 TRAY_OPEN = "Open"
 TRAY_QUIT = "Quit"
 TRAY_HINT = f"Your session is still running. Reopen the assistant from its {TRAY_ICON}."
 CONFIRM_END = "End the current session?"
+
+
+def plural(forms: tuple[str, str], count: int) -> str:
+    """The singular or plural form, such as `UNSAVED_SESSIONS`, for `count`."""
+    singular, many = forms
+    return singular if count == 1 else many.format(count=count)
 
 
 def reason(error: OSError, text: str | None = None) -> str:

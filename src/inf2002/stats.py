@@ -1,7 +1,8 @@
 import csv
+import math
 from collections import Counter
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, fields
+from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
 
@@ -75,6 +76,48 @@ def append_csv(path: Path, started: datetime, interval: float, summary: Summary)
         )
 
 
+# What reading a session log that exists can raise: it can't be opened, for
+# example without permission, or isn't text in the expected encoding or format.
+LOG_READ_ERRORS = (OSError, UnicodeDecodeError, csv.Error)
+COUNT_COLUMNS = (  # in the order of Summary's count fields
+    "opportunities_detected",
+    "breaks_taken",
+    "breaks_skipped",
+    "reminders_postponed",
+)
+
+
+def read_csv(path: Path) -> list[tuple[datetime, Summary]]:
+    """The finished sessions in a session log, as (started, summary) pairs: the
+    inverse of `append_csv`.
+
+    A missing file has no sessions; one that can't be read raises one of
+    LOG_READ_ERRORS. Rows that can't be read, for example ones edited by hand in
+    Excel, are left out. The log keeps study time in minutes and no break time, so
+    `break_time` is 0.
+    """
+    if not path.exists():
+        return []
+    # utf-8-sig also reads a file Excel has saved as "CSV UTF-8", which starts with
+    # a byte order mark that would otherwise become part of the first column name.
+    with path.open(newline="", encoding="utf-8-sig") as file:
+        rows = list(csv.DictReader(file))
+    sessions = []
+    for row in rows:
+        try:
+            started = datetime.fromisoformat(row["started"])
+            minutes = float(row["study_minutes"])
+            counts = [int(row[column]) for column in COUNT_COLUMNS]
+        except (KeyError, TypeError, ValueError):
+            continue
+        # A value typed by hand, such as nan, inf or a negative number, would make
+        # the totals meaningless or impossible to show.
+        if not math.isfinite(minutes) or min(minutes, *counts) < 0:
+            continue
+        sessions.append((started, Summary(minutes * 60, *counts, break_time=0.0)))
+    return sessions
+
+
 # A finished session waiting to be written: the `append_csv` arguments after `path`.
 Row = tuple[datetime, float, Summary]
 
@@ -88,3 +131,17 @@ def append_pending(path: Path, pending: list[Row]):
     while pending:
         append_csv(path, *pending[0])
         pending.pop(0)
+
+
+def day_total(
+    sessions: list[tuple[datetime, Summary]], day: date
+) -> tuple[Summary, int]:
+    """The totals of the sessions that started on `day`, and how many there were."""
+    today = [summary for started, summary in sessions if started.date() == day]
+    total = Summary(
+        **{
+            field.name: sum(getattr(summary, field.name) for summary in today)
+            for field in fields(Summary)
+        }
+    )
+    return total, len(today)

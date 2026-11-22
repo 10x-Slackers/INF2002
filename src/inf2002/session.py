@@ -40,6 +40,11 @@ class Session:
         self.prefs, self.timer_only, self.interval = prefs, timer_only, prefs.interval
         self.state, self.since, self.log = State.IDLE, 0.0, []
 
+    @property
+    def between_sessions(self) -> bool:
+        """No session is running: before the first, or after one has ended."""
+        return self.state in (State.IDLE, State.ENDED)
+
     def _enter(self, state: State, now: float):
         self.state, self.since = state, now
         self.log.append((now, state))

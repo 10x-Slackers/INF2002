@@ -19,20 +19,24 @@ class Tray(QSystemTrayIcon):
     """
 
     open_clicked = Signal()
+    summary_clicked = Signal()
     quit_clicked = Signal()
 
     def __init__(self, parent):
         super().__init__(parent.windowIcon(), parent, toolTip=strings.APP_NAME)
         self.menu = QMenu()
-        self.set_suggestion([])
+        self.set_menu([], summary_enabled=True)
         self.setContextMenu(self.menu)
         self.activated.connect(self.on_activated)
         self.hint_shown = False
         self.show()
 
-    def set_suggestion(self, options: list[tuple[str, Callable[[], None]]]):
-        """Show `options`, as (label, action) pairs, above Open and Quit; an empty
-        list removes them."""
+    def set_menu(
+        self, options: list[tuple[str, Callable[[], None]]], summary_enabled: bool
+    ):
+        """Show `options`, as (label, action) pairs, above Open, Today's summary and
+        Quit; an empty list removes them. Today's summary is only available between
+        sessions."""
         # Close the menu if it is open, so its items don't move under the pointer.
         self.menu.close()
         self.menu.clear()
@@ -43,6 +47,8 @@ class Tray(QSystemTrayIcon):
         if options:
             self.menu.addSeparator()
         self.menu.addAction(strings.TRAY_OPEN, self.open_clicked.emit)
+        summary = self.menu.addAction(strings.TODAY_SUMMARY, self.summary_clicked.emit)
+        summary.setEnabled(summary_enabled)
         self.menu.addAction(strings.TRAY_QUIT, self.quit_clicked.emit)
 
     def on_activated(self, reason: QSystemTrayIcon.ActivationReason):

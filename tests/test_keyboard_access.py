@@ -36,6 +36,9 @@ def suggest(window):
     window.refresh()
 
 
+BASE_MENU = [strings.TRAY_OPEN, strings.TODAY_SUMMARY, strings.TRAY_QUIT]
+
+
 def menu_texts(window):
     return [a.text() for a in window.tray.menu.actions() if not a.isSeparator()]
 
@@ -51,7 +54,7 @@ def test_suggestion_never_takes_focus(window):
 
 
 def test_tray_menu_offers_the_suggestion_while_it_shows(window):
-    assert menu_texts(window) == [strings.TRAY_OPEN, strings.TRAY_QUIT]
+    assert menu_texts(window) == BASE_MENU
     suggest(window)
     wait = strings.REMIND_IN.format(wait=strings.duration(DEMO.postpone))
     assert menu_texts(window) == [
@@ -59,8 +62,7 @@ def test_tray_menu_offers_the_suggestion_while_it_shows(window):
         wait,
         strings.REMIND_AT_STOPPING_POINT,
         strings.SKIP_BREAK,
-        strings.TRAY_OPEN,
-        strings.TRAY_QUIT,
+        *BASE_MENU,
     ]
 
 
@@ -78,7 +80,7 @@ def test_tray_options_act_like_the_buttons(window, option, state):
     action.trigger()
     QApplication.processEvents()  # the option runs once the menu is done
     assert window.session.state is state
-    assert menu_texts(window) == [strings.TRAY_OPEN, strings.TRAY_QUIT]
+    assert menu_texts(window) == BASE_MENU
 
 
 def test_timer_only_menu_has_no_stopping_point_option(window):

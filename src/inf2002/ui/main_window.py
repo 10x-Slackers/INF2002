@@ -1,5 +1,5 @@
 import time
-from datetime import datetime
+from datetime import date, datetime
 from functools import partial
 from pathlib import Path
 
@@ -12,7 +12,14 @@ from inf2002.preference_store import load_preferences, save_preferences
 from inf2002.preferences import DEMO, Preferences
 from inf2002.session import Session, State
 from inf2002.sleep import SleepWatch
-from inf2002.stats import Row, append_pending, summarize
+from inf2002.stats import (
+    LOG_READ_ERRORS,
+    Row,
+    append_pending,
+    day_total,
+    read_csv,
+    summarize,
+)
 from inf2002.ui import strings
 from inf2002.ui.break_window import BreakWindow
 from inf2002.ui.corner_window import CornerWindow
@@ -86,6 +93,7 @@ class MainWindow(CornerWindow):
         self.start_page.start_clicked.connect(self.start)
         self.start_page.help_clicked.connect(self.show_guide)
         self.start_page.preferences_clicked.connect(self.show_preferences)
+        self.start_page.summary_clicked.connect(self.show_today)
         self.session_page.return_clicked.connect(self.return_to_work)
         self.session_page.end_clicked.connect(self.end)
         self.summary_page.finish_clicked.connect(self.finish)
@@ -114,10 +122,11 @@ class MainWindow(CornerWindow):
             signal.connect(partial(self.act, action))
         complete.end_clicked.connect(self.end_from_break)
 
-        self.tray, self.tray_labels = None, []
+        self.tray, self.tray_menu = None, None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = Tray(self)
             self.tray.open_clicked.connect(self.reopen)
+            self.tray.summary_clicked.connect(self.show_today)
             self.tray.quit_clicked.connect(self.quit)
 
         self.quit_confirmed, self.question = False, None
@@ -259,17 +268,19 @@ class MainWindow(CornerWindow):
         self.update_tray_menu()
 
     def update_tray_menu(self):
-        """Put the suggestion's options in the tray menu while it shows (#35). The
-        menu is only rebuilt when the options change, so it doesn't close under the
-        user's pointer each second."""
+        """Put the suggestion's options in the tray menu while it shows (#35), and
+        make Today's summary available between sessions (#41). The menu is only
+        rebuilt when these change, so it doesn't close under the user's pointer each
+        second."""
         if self.tray is None:
             return
         suggesting = self.session.state is State.SUGGESTING
         options = self.break_window.suggestion.options() if suggesting else []
         labels = [text for text, _ in options]
-        if labels != self.tray_labels:
-            self.tray_labels = labels
-            self.tray.set_suggestion(options)
+        between = self.session.between_sessions
+        if (labels, between) != self.tray_menu:
+            self.tray_menu = labels, between
+            self.tray.set_menu(options, between)
 
     def end_from_break(self):
         # Bring the assistant back, where the session summary will appear.
@@ -309,7 +320,37 @@ class MainWindow(CornerWindow):
 
     def finish(self):
         self.session.finish()
+        self.update_tray_menu()
         self.show_page(self.start_page)
+
+    def show_today(self):
+        """Today's Study Summary again, adding up every session that started today
+        (#41): those in the session log and any not yet saved to it (E2)."""
+        if self.page is self.guide_page or QApplication.activeModalWidget():
+            self.reopen()  # finish the guide, or answer the open question, first
+            return
+        unsaved = [(started, summary) for started, _, summary in self.unsaved]
+        try:
+            logged, error = read_csv(self.csv_path), None
+        except LOG_READ_ERRORS as problem:
+            logged, error = [], problem
+        summary, count = day_total(logged + unsaved, date.today())
+        if error:
+            reason = (
+                why_unsaved(error)
+                if isinstance(error, OSError)
+                else strings.LOG_NOT_CSV
+            )
+            caption = strings.LOG_NOT_READ.format(reason=reason)
+        elif count:
+            caption = strings.plural(strings.SESSIONS_TODAY, count)
+        else:
+            caption = strings.NO_SESSIONS_TODAY
+        self.summary_page.show_summary(summary, caption)
+        # A save error from the last session is about that session, not the day.
+        self.summary_page.show_save_error(None)
+        self.show_page(self.summary_page, SUMMARY_WIDTH, centre=True)
+        self.reopen()  # from the tray, the assistant may be hidden
 
     # Guide
 
@@ -404,7 +445,7 @@ class MainWindow(CornerWindow):
             self.question = None
 
     def closeEvent(self, event):
-        if self.session.state in (State.IDLE, State.ENDED):
+        if self.session.between_sessions:
             if self.unsaved and not self.confirm_quit_unsaved():
                 event.ignore()
                 return
@@ -431,8 +472,7 @@ class MainWindow(CornerWindow):
         offer Try again, Quit anyway or Cancel. Returns whether to quit."""
         while error := self.write_log():
             count = len(self.unsaved)
-            singular, plural = strings.UNSAVED_SESSIONS
-            sessions = singular if count == 1 else plural.format(count=count)
+            sessions = strings.plural(strings.UNSAVED_SESSIONS, count)
             box = QMessageBox(
                 QMessageBox.Icon.Warning,
                 strings.APP_NAME,

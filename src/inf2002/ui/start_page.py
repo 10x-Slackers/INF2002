@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QVBoxLayout, QWidget
 
 from inf2002.preferences import Preferences
@@ -12,6 +12,7 @@ class StartPage(QWidget):
     start_clicked = Signal(float)  # the chosen interval in seconds
     help_clicked = Signal()
     preferences_clicked = Signal()
+    summary_clicked = Signal()
 
     def __init__(self, prefs: Preferences, hint: str = strings.START_HINT):
         super().__init__()
@@ -30,6 +31,10 @@ class StartPage(QWidget):
         layout.addWidget(label(strings.SELECT_INTERVAL))
         layout.addWidget(self.interval)
         layout.addWidget(label(hint, "hint"))
+        layout.addWidget(
+            button(strings.TODAY_SUMMARY, self.summary_clicked),
+            alignment=Qt.AlignmentFlag.AlignLeft,
+        )
         buttons = QHBoxLayout()
         buttons.addWidget(button(strings.HELP, self.help_clicked))
         buttons.addWidget(button(strings.PREFERENCES, self.preferences_clicked))
