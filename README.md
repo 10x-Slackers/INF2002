@@ -38,7 +38,7 @@ On macOS:
 3. **Go back to your work.** Press **Return to work** to hide the assistant in the system tray, or the menu bar on a Mac. On Windows 11, the tray icon (a green dot) may be under the **^** arrow on the taskbar. Click it to bring the assistant back; on a Mac, click the green dot in the menu bar and choose **Open**, or click the assistant's Dock icon.
 4. **Break suggestions.** When the interval is up, the status changes to *Waiting for a pause*. At your next pause, "Good time for an eye break!" appears in the corner (bottom right on Windows, top right on a Mac), without taking the keyboard from what you're doing:
    - **Take a break now** shows a short guided break in the middle of the screen, then "Break completed!".
-   - **Remind me in 10 minutes** waits 10 minutes, then reminds you at your next pause.
+   - **Remind me in 10 minutes** reminds you again after 10 minutes, even while you're typing. You can change the time with **Preferences** on the start page, before a session.
    - **Remind me at next stopping point** reminds you at your next pause after you get back to work.
    - **Skip this break** starts the interval again.
 
@@ -55,7 +55,7 @@ On macOS:
 | Pause that counts as a stopping point | 10 seconds | 5 seconds |
 | Time away that counts as stepping away | 3 minutes | 30 seconds |
 | Break length | 20 seconds | 10 seconds |
-| "Remind me in…" | 10 minutes | 10 seconds |
+| "Remind me in…" choices | 5, 10, 15 minutes (default 10) | 5, 10, 15 seconds (default 10) |
 | "Break completed!" continues by itself after | 30 seconds | 10 seconds |
 
 ### User experiment
