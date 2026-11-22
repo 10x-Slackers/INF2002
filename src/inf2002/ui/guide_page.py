@@ -1,5 +1,5 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QStackedWidget, QVBoxLayout, QWidget
 
 from inf2002.ui import strings
 from inf2002.ui.style import button, label
@@ -14,14 +14,18 @@ class GuidePage(QWidget):
         """`steps`: (title, text) pairs; fixed-timer mode passes its own."""
         super().__init__()
         self.steps = steps
-        self.counter, self.title, self.text = (
-            label("", "hint"),
-            label("", "title"),
-            label(""),
-        )
-        # Room for the longest step, so the window keeps its size between steps.
-        self.text.setMinimumHeight(self.text.fontMetrics().lineSpacing() * 6)
-        self.text.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.counter = label("", "hint")
+        # One page per step, stacked: the stack takes the height of the longest
+        # step, so the window keeps its size between steps whatever the font.
+        self.pages = QStackedWidget()
+        for title, text in steps:
+            page = QWidget()
+            column = QVBoxLayout(page, spacing=8)
+            column.setContentsMargins(0, 0, 0, 0)
+            column.addWidget(label(title, "title"))
+            column.addWidget(label(text))
+            column.addStretch()
+            self.pages.addWidget(page)
         self.back = button(strings.BACK, lambda: self.show_step(self.step - 1))
         self.next = button("", self.next_clicked, "primary")
 
@@ -30,19 +34,15 @@ class GuidePage(QWidget):
         buttons.addWidget(self.next)
         layout = QVBoxLayout(self, spacing=8)
         layout.addWidget(self.counter)
-        layout.addWidget(self.title)
-        layout.addWidget(self.text)
-        layout.addStretch()
+        layout.addWidget(self.pages)
         layout.addLayout(buttons)
         self.show_step(0)
 
     def show_step(self, step: int):
         self.step = step
         last = len(self.steps) - 1
-        title, text = self.steps[step]
         self.counter.setText(strings.GUIDE_STEP.format(n=step + 1, total=last + 1))
-        self.title.setText(title)
-        self.text.setText(text)
+        self.pages.setCurrentIndex(step)
         self.back.setEnabled(step > 0)
         self.next.setText(strings.GET_STARTED if step == last else strings.NEXT)
 

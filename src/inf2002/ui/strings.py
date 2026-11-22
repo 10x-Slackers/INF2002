@@ -39,7 +39,10 @@ GUIDE_STEPS = (
         (
             "When your interval is up, the assistant waits until you pause or switch "
             "apps, so it never interrupts you mid-sentence. If you step away, the "
-            "reminder is waiting when you come back."
+            "reminder is waiting when you come back. To spot pauses it only checks "
+            "how long ago you last typed or moved the mouse, and which app is in "
+            "front. It never records your keystrokes, screen or window text, and "
+            "your session totals are saved only on this device."
         ),
     ),
     (
