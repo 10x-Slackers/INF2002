@@ -2,7 +2,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from inf2002.session import State
-from inf2002.ui import strings
+from inf2002.ui import icons, strings
 from inf2002.ui.style import GREEN, button, centred, label
 
 # Status chip text and (background, border, text) colours.
@@ -54,7 +54,7 @@ class SessionPage(QWidget):
 
         buttons = QHBoxLayout()
         buttons.addWidget(button(strings.RETURN_TO_WORK, self.return_clicked))
-        buttons.addWidget(button(strings.END_SESSION, self.end_clicked))
+        buttons.addWidget(button(strings.END_SESSION, self.end_clicked, icon=icons.END))
 
         layout = QVBoxLayout(self, spacing=6)
         layout.addWidget(self.banner)

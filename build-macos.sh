@@ -16,7 +16,9 @@ fi
 
 uv sync --locked
 build() {  # name, zip name, bundle id suffix, entry script
+    # --add-data bundles the Lucide icon files the buttons and tray menu use.
     uv run pyinstaller --noconfirm --windowed --paths src --name "$1" \
+        --add-data src/inf2002/ui/lucide:inf2002/ui/lucide \
         --osx-bundle-identifier "io.github.inf2002.studyassistant$3" "$4"
     # ditto keeps the app's symlinks and signature, unlike zip.
     ditto -c -k --keepParent "dist/$1.app" "dist/$2-macOS.zip"

@@ -276,7 +276,7 @@ class MainWindow(CornerWindow):
             return
         suggesting = self.session.state is State.SUGGESTING
         options = self.break_window.suggestion.options() if suggesting else []
-        labels = [text for text, _ in options]
+        labels = [text for text, _, _ in options]
         between = self.session.between_sessions
         if (labels, between) != self.tray_menu:
             self.tray_menu = labels, between

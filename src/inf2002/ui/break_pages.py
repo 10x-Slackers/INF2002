@@ -2,10 +2,10 @@ from collections.abc import Callable
 
 from PySide6.QtCore import QRectF, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
 from inf2002.preferences import Preferences
-from inf2002.ui import strings
+from inf2002.ui import icons, strings
 from inf2002.ui.style import GREEN, button, centred, label
 
 
@@ -22,31 +22,38 @@ class SuggestionPage(QWidget):
         wait = strings.duration(prefs.postpone)
         layout = QVBoxLayout(self, spacing=6)
         layout.addWidget(label(strings.SUGGESTION_TITLE, "title"))
-        self.postpone_button = button(
-            strings.REMIND_IN.format(wait=wait), self.postpone_timed
+        # Each button with its icon, which the tray menu shows too.
+        self.buttons: list[tuple[QPushButton, str]] = []
+
+        def option(text: str, signal: Signal, icon: str, name: str = ""):
+            widget = button(text, signal, name, icon)
+            self.buttons.append((widget, icon))
+            layout.addWidget(widget)
+            return widget
+
+        option(strings.TAKE_BREAK, self.take_break, icons.BREAK, "primary")
+        self.postpone_button = option(
+            strings.REMIND_IN.format(wait=wait), self.postpone_timed, icons.REMIND_IN
         )
-        self.stopping_point_button = button(
-            strings.REMIND_AT_STOPPING_POINT, self.postpone_stopping_point
+        self.stopping_point_button = option(
+            strings.REMIND_AT_STOPPING_POINT,
+            self.postpone_stopping_point,
+            icons.STOPPING_POINT,
         )
-        self.buttons = [
-            button(strings.TAKE_BREAK, self.take_break, "primary"),
-            self.postpone_button,
-            self.stopping_point_button,
-            button(strings.SKIP_BREAK, self.skip),
-        ]
-        for option in self.buttons:
-            layout.addWidget(option)
+        option(strings.SKIP_BREAK, self.skip, icons.SKIP)
         self.set_timer_only(timer_only)
 
     def set_timer_only(self, timer_only: bool):
         """Stopping points need activity detection, so this option needs it too."""
         self.stopping_point_button.setVisible(not timer_only)
 
-    def options(self) -> list[tuple[str, Callable[[], None]]]:
-        """The options as (label, action) pairs, for the tray menu. Each action
+    def options(self) -> list[tuple[str, str, Callable[[], None]]]:
+        """The options as (label, icon, action), for the tray menu. Each action
         clicks its button; hidden ones (`isHidden`, as the page may not show) are
         left out."""
-        return [(b.text(), b.click) for b in self.buttons if not b.isHidden()]
+        return [
+            (b.text(), icon, b.click) for b, icon in self.buttons if not b.isHidden()
+        ]
 
     def set_postpone(self, seconds: float):
         """Keep the suggested action label consistent with the saved duration."""
@@ -127,7 +134,7 @@ class CompletePage(QWidget):
         layout.addWidget(centred(strings.BREAK_COMPLETED, "title"))
         self.continue_button = button("", self.continue_clicked, "primary")
         layout.addWidget(self.continue_button)
-        layout.addWidget(button(strings.END_SESSION, self.end_clicked))
+        layout.addWidget(button(strings.END_SESSION, self.end_clicked, icon=icons.END))
 
     def set_remaining(self, seconds: float):
         """Count down on the button until the page continues by itself."""

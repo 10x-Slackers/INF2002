@@ -2,6 +2,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel, QPushButton
 
+from inf2002.ui import icons
+
 GREEN = "#2e7d32"
 
 # Grey for secondary text (hints, "Last input", the timer-only notice). Both keep
@@ -72,9 +74,14 @@ def centred(text: str, name: str = "") -> QLabel:
     return widget
 
 
-def button(text: str, on_click, name: str = "") -> QPushButton:
+def button(text: str, on_click, name: str = "", icon: str | None = None) -> QPushButton:
+    """A button; `icon` is a name from `icons`, such as `icons.START`, to show
+    before its text."""
     widget = QPushButton(text, objectName=name)
     widget.clicked.connect(on_click)
+    if icon is not None:
+        role = icons.Role.PRIMARY if name == "primary" else icons.Role.BUTTON
+        widget.setIcon(icons.icon(icon, role))
     return widget
 
 

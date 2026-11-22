@@ -5,7 +5,7 @@ from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 from inf2002 import macos
-from inf2002.ui import strings
+from inf2002.ui import icons, strings
 
 
 class Tray(QSystemTrayIcon):
@@ -32,24 +32,32 @@ class Tray(QSystemTrayIcon):
         self.show()
 
     def set_menu(
-        self, options: list[tuple[str, Callable[[], None]]], summary_enabled: bool
+        self, options: list[tuple[str, str, Callable[[], None]]], summary_enabled: bool
     ):
-        """Show `options`, as (label, action) pairs, above Open, Today's summary and
+        """Show `options`, as (label, icon, action), above Open, Today's summary and
         Quit; an empty list removes them. Today's summary is only available between
         sessions."""
         # Close the menu if it is open, so its items don't move under the pointer.
         self.menu.close()
         self.menu.clear()
-        for text, action in options:
+        for text, icon, action in options:
             # Run after the menu has handled the click: the action changes the
             # session, which rebuilds this menu and deletes the clicked item.
-            self.menu.addAction(text, partial(QTimer.singleShot, 0, action))
+            self.menu.addAction(
+                menu_icon(icon), text, partial(QTimer.singleShot, 0, action)
+            )
         if options:
             self.menu.addSeparator()
-        self.menu.addAction(strings.TRAY_OPEN, self.open_clicked.emit)
-        summary = self.menu.addAction(strings.TODAY_SUMMARY, self.summary_clicked.emit)
+        self.menu.addAction(
+            menu_icon(icons.OPEN), strings.TRAY_OPEN, self.open_clicked.emit
+        )
+        summary = self.menu.addAction(
+            menu_icon(icons.SUMMARY), strings.TODAY_SUMMARY, self.summary_clicked.emit
+        )
         summary.setEnabled(summary_enabled)
-        self.menu.addAction(strings.TRAY_QUIT, self.quit_clicked.emit)
+        self.menu.addAction(
+            menu_icon(icons.QUIT), strings.TRAY_QUIT, self.quit_clicked.emit
+        )
 
     def on_activated(self, reason: QSystemTrayIcon.ActivationReason):
         # On macOS every click opens the menu, which has Open, and still reports a
@@ -73,3 +81,7 @@ class Tray(QSystemTrayIcon):
 
     def notify(self, message: str):
         self.showMessage(strings.APP_NAME, message, self.icon())
+
+
+def menu_icon(name: str):
+    return icons.icon(name, icons.Role.MENU)
